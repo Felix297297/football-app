@@ -1,9 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Users } from 'lucide-react';
 import { translatePlayerName } from '../i18n/playerNames';
 import { translateTeamName } from '../i18n/teamNames';
-import { t, translatePosition } from '../i18n/translations';
+import {
+  normalizePositionCode,
+  t,
+  translateNationality,
+  translatePosition,
+} from '../i18n/translations';
 import { fetchTeamRosterLive } from '../services/footballApi';
+import { getCachedPlayerMeta, prefetchTeamPlayersFromTsdb } from '../services/playerEnrichment';
 import type { Lang, SquadPlayer, TeamInfo } from '../types/football';
 import { PlayerAvatar } from './PlayerAvatar';
 
@@ -15,12 +21,18 @@ interface TeamsViewProps {
   onSelectTeamId: (teamId: string) => void;
 }
 
-function positionBucket(pos: string): 'GK' | 'DF' | 'MF' | 'FW' {
-  const p = (pos || '').toUpperCase();
-  if (p === 'G' || p === 'GK' || p.includes('GOAL')) return 'GK';
-  if (p === 'D' || p === 'DF' || p.includes('DEF') || p.includes('BACK')) return 'DF';
-  if (p === 'M' || p === 'MF' || p.includes('MID')) return 'MF';
-  return 'FW';
+type SquadGroupKey = 'GK' | 'DF' | 'CDM' | 'MF' | 'Winger' | 'FW';
+
+function positionGroup(pos: string): SquadGroupKey {
+  const code = normalizePositionCode(pos);
+  if (code === 'GK') return 'GK';
+  if (code === 'CB' || code === 'LB' || code === 'RB' || code === 'LWB' || code === 'RWB' || code === 'DF') {
+    return 'DF';
+  }
+  if (code === 'CDM') return 'CDM';
+  if (code === 'LW' || code === 'RW') return 'Winger';
+  if (code === 'ST' || code === 'SS' || code === 'FW') return 'FW';
+  return 'MF';
 }
 
 export function TeamsView({
@@ -31,6 +43,7 @@ export function TeamsView({
   onSelectTeamId,
 }: TeamsViewProps) {
   const [rosterCache, setRosterCache] = useState<Record<string, SquadPlayer[]>>({});
+  const [detailedPositions, setDetailedPositions] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
 
   const activeTeam = useMemo(() => {
@@ -42,8 +55,22 @@ export function TeamsView({
   const squad = cacheKey ? rosterCache[cacheKey] : undefined;
 
   useEffect(() => {
-    if (!activeTeam || rosterCache[cacheKey]) return;
+    if (!activeTeam) return;
     let mounted = true;
+
+    // Batch prefetch cutouts & detailed positions from TheSportsDB for this team
+    prefetchTeamPlayersFromTsdb(activeTeam.name).then((metaMap) => {
+      if (!mounted || !Object.keys(metaMap).length) return;
+      setDetailedPositions((prev) => {
+        const next = { ...prev };
+        for (const [k, v] of Object.entries(metaMap)) {
+          if (v.position) next[k] = v.position;
+        }
+        return next;
+      });
+    });
+
+    if (rosterCache[cacheKey]) return;
     setLoading(true);
     fetchTeamRosterLive(leagueCode, activeTeam.id)
       .then((players) => {
@@ -57,33 +84,56 @@ export function TeamsView({
       .finally(() => {
         if (mounted) setLoading(false);
       });
+
     return () => {
       mounted = false;
     };
   }, [activeTeam, cacheKey, leagueCode, rosterCache]);
 
+  const handlePositionFound = useCallback((englishName: string, pos: string) => {
+    const key = englishName
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase();
+    setDetailedPositions((prev) => (prev[key] === pos ? prev : { ...prev, [key]: pos }));
+  }, []);
+
   const grouped = useMemo(() => {
-    const groups: Record<'GK' | 'DF' | 'MF' | 'FW', SquadPlayer[]> = {
+    const groups: Record<SquadGroupKey, Array<SquadPlayer & { effectivePos: string }>> = {
       GK: [],
       DF: [],
+      CDM: [],
       MF: [],
+      Winger: [],
       FW: [],
     };
     for (const p of squad || []) {
-      groups[positionBucket(p.position)].push(p);
+      const normName = p.name
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase();
+      const cachedPos = getCachedPlayerMeta(p.name)?.position;
+      const effectivePos = detailedPositions[normName] || cachedPos || p.position;
+      groups[positionGroup(effectivePos)].push({ ...p, effectivePos });
     }
     return groups;
-  }, [squad]);
+  }, [squad, detailedPositions]);
 
   if (!teams.length) {
     return <div className="empty-state">{t(lang, 'noSquad')}</div>;
   }
 
+  const groupOrder: SquadGroupKey[] = ['GK', 'DF', 'CDM', 'MF', 'Winger', 'FW'];
+
   return (
     <div className="teams-layout">
       <aside className="panel" style={{ marginBottom: 0 }}>
         <div className="panel-header">
-          <span className="panel-title">{t(lang, 'team')} ({teams.length})</span>
+          <span className="panel-title">
+            {t(lang, 'team')} ({teams.length})
+          </span>
         </div>
         <div className="team-list-grid">
           {teams.map((tm) => {
@@ -134,33 +184,38 @@ export function TeamsView({
               <div>{t(lang, 'loadingSquad')}</div>
             </div>
           ) : squad && squad.length > 0 ? (
-            (['GK', 'DF', 'MF', 'FW'] as const).map((bucket) =>
+            groupOrder.map((bucket) =>
               grouped[bucket].length > 0 ? (
                 <div key={bucket} className="squad-group">
                   <div className="squad-group-title">
-                    {translatePosition(bucket, lang)} ({grouped[bucket].length})
+                    {t(lang, `group${bucket}`)} ({grouped[bucket].length})
                   </div>
                   <div className="player-grid">
                     {grouped[bucket].map((p) => {
                       const displayName = translatePlayerName(p.name, lang);
+                      const natLabel = translateNationality(p.nationality, lang);
                       return (
                         <div key={p.id || p.name} className="player-card">
                           <PlayerAvatar
                             id={p.id}
+                            englishName={p.name}
+                            displayName={displayName}
                             headshot={p.headshot}
                             jersey={p.jersey}
-                            name={displayName}
-                            size={40}
+                            size={44}
                             accentColor="#34d399"
+                            onPositionFound={(pos) => handlePositionFound(p.name, pos)}
                           />
                           <div style={{ minWidth: 0 }}>
-                            <div style={{ fontWeight: 700, fontSize: '0.88rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <div style={{ fontWeight: 700, fontSize: '0.9rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {displayName}
                             </div>
-                            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                              {translatePosition(p.position, lang)}
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+                              <span style={{ color: '#6ee7b7', fontWeight: 600 }}>
+                                {translatePosition(p.effectivePos, lang)}
+                              </span>
                               {p.age ? ` · ${p.age}` : ''}
-                              {p.nationality ? ` · ${p.nationality}` : ''}
+                              {natLabel ? ` · ${natLabel}` : ''}
                             </div>
                           </div>
                         </div>

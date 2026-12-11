@@ -5,7 +5,6 @@ import {
   Newspaper,
   RefreshCw,
   Search,
-  Settings,
   Trophy,
   Users,
 } from 'lucide-react';
@@ -13,7 +12,6 @@ import { MatchCard } from './components/MatchCard';
 import { MatchDetailModal } from './components/MatchDetailModal';
 import { NewsView } from './components/NewsView';
 import { RulesView } from './components/RulesView';
-import { SettingsModal } from './components/SettingsModal';
 import { StandingsView } from './components/StandingsView';
 import { TeamsView } from './components/TeamsView';
 import { LEAGUES } from './data/leagues';
@@ -24,12 +22,9 @@ import {
   fetchLeagueNewsLive,
   fetchLeagueStandingsLive,
   fetchLeagueTeamsLive,
-  loadApiSettings,
   loadStaticSnapshots,
-  saveApiSettings,
 } from './services/footballApi';
 import type {
-  ApiSettings,
   Lang,
   MatchDetail,
   MatchItem,
@@ -60,13 +55,8 @@ export default function App() {
   const [teams, setTeams] = useState<Record<string, TeamInfo[]>>({});
   const [news, setNews] = useState<NewsArticle[]>([]);
 
-  const [selectedMatch, setSelectedMatch] = useState<MatchItem | null>(null);
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
-  const [settings, setSettings] = useState<ApiSettings>(loadApiSettings);
-  const [showSettings, setShowSettings] = useState(false);
-
-  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
-  const [dataMode, setDataMode] = useState<'snapshot' | 'live'>('snapshot');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const handleLangChange = (next: Lang) => {
@@ -75,7 +65,7 @@ export default function App() {
     document.documentElement.lang = next;
   };
 
-  // Load static GitHub Actions snapshot on first paint
+  // Load static GitHub Actions snapshot on first paint for instant load
   useEffect(() => {
     loadStaticSnapshots().then((snap) => {
       if (snap.matches.length) setMatches(snap.matches);
@@ -83,11 +73,10 @@ export default function App() {
       if (Object.keys(snap.standings).length) setStandings(snap.standings);
       if (Object.keys(snap.teams).length) setTeams(snap.teams);
       if (snap.news.length) setNews(snap.news);
-      if (snap.updatedAt) setLastUpdated(snap.updatedAt);
     });
   }, []);
 
-  // Live refresh function for active league(s)
+  // Direct real-time refresh function
   const refreshLive = useCallback(async () => {
     setIsRefreshing(true);
     try {
@@ -119,16 +108,20 @@ export default function App() {
             (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
           );
         });
-        setDataMode('live');
-        setLastUpdated(new Date().toISOString());
       }
 
       if (selectedLeague !== 'all' && standingResults[0]?.status === 'fulfilled') {
-        setStandings((prev) => ({ ...prev, [selectedLeague]: standingResults[0].status === 'fulfilled' ? standingResults[0].value : [] }));
+        setStandings((prev) => ({
+          ...prev,
+          [selectedLeague]: standingResults[0].status === 'fulfilled' ? standingResults[0].value : [],
+        }));
       }
 
       if (selectedLeague !== 'all' && teamResults[0]?.status === 'fulfilled') {
-        setTeams((prev) => ({ ...prev, [selectedLeague]: teamResults[0].status === 'fulfilled' ? teamResults[0].value : [] }));
+        setTeams((prev) => ({
+          ...prev,
+          [selectedLeague]: teamResults[0].status === 'fulfilled' ? teamResults[0].value : [],
+        }));
       }
 
       const freshNews: NewsArticle[] = [];
@@ -139,7 +132,7 @@ export default function App() {
         setNews((prev) => {
           const seen = new Set<string>();
           const merged = [...freshNews, ...prev].filter((item) => {
-            const key = (item.url || item.title).toLowerCase();
+            const key = `${item.leagueCode}:${(item.url || item.title).toLowerCase()}`;
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
@@ -150,19 +143,29 @@ export default function App() {
         });
       }
     } catch {
-      // Keep snapshot data on network error
+      // Keep current data on transient network errors
     } finally {
       setIsRefreshing(false);
     }
   }, [selectedLeague]);
 
-  // Trigger live refresh when league changes + periodic auto-refresh
+  const hasLiveMatches = useMemo(
+    () => matches.some((m) => m.status.state === 'in'),
+    [matches]
+  );
+
+  // Ultra-responsive automatic polling: 15s during live games, 30s otherwise
   useEffect(() => {
     refreshLive();
-    if (!settings.autoRefreshSeconds) return;
-    const timer = setInterval(refreshLive, settings.autoRefreshSeconds * 1000);
+    const pollMs = hasLiveMatches ? 15_000 : 30_000;
+    const timer = setInterval(refreshLive, pollMs);
     return () => clearInterval(timer);
-  }, [refreshLive, settings.autoRefreshSeconds]);
+  }, [refreshLive, hasLiveMatches]);
+
+  const selectedMatch = useMemo(
+    () => (selectedMatchId ? matches.find((m) => m.id === selectedMatchId) || null : null),
+    [matches, selectedMatchId]
+  );
 
   const filteredMatches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -252,14 +255,6 @@ export default function App() {
               <RefreshCw size={14} className={isRefreshing ? 'spin' : ''} />
               <span>{isRefreshing ? t(lang, 'refreshing') : t(lang, 'refreshNow')}</span>
             </button>
-
-            <button
-              className="icon-btn"
-              onClick={() => setShowSettings(true)}
-              aria-label={t(lang, 'settingsTitle')}
-            >
-              <Settings size={15} />
-            </button>
           </div>
         </div>
 
@@ -281,29 +276,6 @@ export default function App() {
       </header>
 
       <main className="main-content">
-        {/* Live status strip */}
-        <div className="status-strip">
-          <div className="status-pill">
-            <span className="dot-live" />
-            <span>
-              {dataMode === 'live' ? t(lang, 'dataSourceLive') : t(lang, 'dataSourceSnapshot')}
-              {settings.autoRefreshSeconds > 0
-                ? ` · ${t(lang, 'autoRefreshOn')} ${settings.autoRefreshSeconds}s`
-                : ''}
-            </span>
-          </div>
-          {lastUpdated && (
-            <span>
-              {t(lang, 'lastUpdated')}:{' '}
-              {new Date(lastUpdated).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-              })}
-            </span>
-          )}
-        </div>
-
         {/* Search & League selector */}
         <div className="toolbar">
           <div className="search-box">
@@ -368,7 +340,7 @@ export default function App() {
                     key={match.id}
                     match={match}
                     lang={lang}
-                    onSelect={setSelectedMatch}
+                    onSelect={(m) => setSelectedMatchId(m.id)}
                   />
                 ))}
               </div>
@@ -424,22 +396,10 @@ export default function App() {
           match={selectedMatch}
           cachedDetail={matchDetails[selectedMatch.id]}
           lang={lang}
-          onClose={() => setSelectedMatch(null)}
+          onClose={() => setSelectedMatchId(null)}
           onDetailLoaded={(id, detail) =>
             setMatchDetails((prev) => ({ ...prev, [id]: detail }))
           }
-        />
-      )}
-
-      {showSettings && (
-        <SettingsModal
-          settings={settings}
-          lang={lang}
-          onSave={(next) => {
-            setSettings(next);
-            saveApiSettings(next);
-          }}
-          onClose={() => setShowSettings(false)}
         />
       )}
     </div>

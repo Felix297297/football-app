@@ -1,6 +1,7 @@
 import type { Lang } from '../types/football';
 
 const STAT_LABELS: Record<string, { hk: string; ja: string }> = {
+  // Match stats
   'fouls': { hk: '犯規', ja: 'ファウル' },
   'fouls committed': { hk: '犯規', ja: 'ファウル' },
   'yellow cards': { hk: '黃牌', ja: 'イエローカード' },
@@ -35,6 +36,30 @@ const STAT_LABELS: Record<string, { hk: string; ja: string }> = {
   'accurate crosses': { hk: '成功傳中', ja: 'クロス成功' },
   'long balls': { hk: '長傳', ja: 'ロングボール' },
   'expected goals': { hk: '預期入球 (xG)', ja: 'ゴール期待値 (xG)' },
+
+  // Pre-match / Season comparison stats
+  'goal difference': { hk: '得失球差', ja: '得失点差' },
+  'goal differential': { hk: '得失球差', ja: '得失点差' },
+  'goaldifference': { hk: '得失球差', ja: '得失点差' },
+  'total goals': { hk: '總入球', ja: '総得点' },
+  'goals for': { hk: '總入球', ja: '総得点' },
+  'goals': { hk: '入球', ja: '得点' },
+  'assists': { hk: '助攻', ja: 'アシスト' },
+  'goals against': { hk: '失球', ja: '失点' },
+  'goals conceded': { hk: '失球', ja: '失点' },
+  'games played': { hk: '已賽場次', ja: '試合数' },
+  'appearances': { hk: '出場次數', ja: '出場数' },
+  'wins': { hk: '勝場', ja: '勝利' },
+  'draws': { hk: '和波', ja: '引分' },
+  'ties': { hk: '和波', ja: '引分' },
+  'losses': { hk: '負場', ja: '敗戦' },
+  'points': { hk: '積分', ja: '勝点' },
+  'clean sheets': { hk: '零封場次', ja: 'クリーンシート' },
+  'shots per game': { hk: '場均射門', ja: '1試合平均シュート' },
+  'goals per game': { hk: '場均入球', ja: '1試合平均得点' },
+  'win %': { hk: '勝率', ja: '勝率' },
+  'home record': { hk: '主場戰績', ja: 'ホーム成績' },
+  'away record': { hk: '作客戰績', ja: 'アウェイ成績' },
 };
 
 const EVENT_TYPE_LABELS: Record<string, { hk: string; ja: string }> = {
@@ -50,7 +75,7 @@ const EVENT_TYPE_LABELS: Record<string, { hk: string; ja: string }> = {
   'red card': { hk: '🟥 紅牌', ja: '🟥 レッドカード' },
   'second yellow card': { hk: '🟨🟥 兩黃一紅', ja: '🟨🟥 2枚目警告・退場' },
   'substitution': { hk: '🔄 換人', ja: '🔄 選手交代' },
-  'kickoff': { hk: '哨 開波', ja: 'キックオフ' },
+  'kickoff': { hk: '開波', ja: 'キックオフ' },
   'halftime': { hk: '⏸ 半場休息', ja: '⏸ ハーフタイム' },
   'start 2nd half': { hk: '▶ 下半場開始', ja: '▶ 後半開始' },
   'full time': { hk: '🏁 全場完', ja: '🏁 試合終了' },
@@ -61,9 +86,11 @@ const EVENT_TYPE_LABELS: Record<string, { hk: string; ja: string }> = {
 
 export function translateStatLabel(label: string, name: string, lang: Lang): string {
   if (lang === 'en') return label || name;
-  const byLabel = STAT_LABELS[(label || '').trim().toLowerCase()];
+  const lKey = (label || '').trim().toLowerCase();
+  const nKey = (name || '').trim().toLowerCase();
+  const byLabel = STAT_LABELS[lKey];
   if (byLabel) return lang === 'zh-HK' ? byLabel.hk : byLabel.ja;
-  const byName = STAT_LABELS[(name || '').trim().toLowerCase()];
+  const byName = STAT_LABELS[nKey];
   if (byName) return lang === 'zh-HK' ? byName.hk : byName.ja;
   return label || name;
 }

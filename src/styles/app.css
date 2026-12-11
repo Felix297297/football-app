@@ -885,51 +885,181 @@ select {
   overflow-y: auto;
 }
 
-/* Pitch graphic */
-.pitch-box {
-  background: linear-gradient(180deg, #065f46 0%, #047857 50%, #065f46 100%);
-  border: 2px solid rgba(255, 255, 255, 0.28);
-  border-radius: var(--radius-md);
-  padding: 16px 10px;
-  position: relative;
-  margin-bottom: 16px;
-}
-
-.pitch-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+/* Apple Sports Style Tactical Pitch */
+.apple-pitch-container {
+  display: flex;
+  flex-direction: column;
   gap: 14px;
 }
 
-@media (max-width: 640px) {
-  .pitch-grid {
-    grid-template-columns: 1fr;
-  }
+.apple-pitch-title {
+  text-align: center;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.02em;
 }
 
-.lineup-column {
-  background: rgba(9, 13, 22, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: var(--radius-sm);
-  padding: 12px;
+.pitch-team-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 4px;
 }
 
-.lineup-list {
+.pitch-toggle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  min-width: 0;
+}
+
+.pitch-toggle-btn.active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.pitch-toggle-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pitch-toggle-form {
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.apple-pitch-board {
+  position: relative;
+  border-radius: var(--radius-lg);
+  padding: 24px 10px 20px;
+  min-height: 490px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 8px;
+  justify-content: space-between;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.4);
 }
 
-.lineup-player-row {
+.pitch-markings-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.pitch-rows {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  flex: 1;
+}
+
+.pitch-player-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-around;
+  gap: 6px;
+}
+
+.pitch-player-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 84px;
+  max-width: 24%;
+  text-align: center;
+}
+
+.pitch-avatar-wrap {
+  position: relative;
+  margin-bottom: 5px;
+}
+
+.pitch-sub-badge {
+  position: absolute;
+  right: -4px;
+  top: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #090d16;
+  border: 1.5px solid #ef4444;
+  color: #f87171;
+}
+
+.pitch-player-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pitch-player-meta {
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  margin-top: 1px;
+  white-space: nowrap;
+}
+
+.pitch-bench-section {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+}
+
+.pitch-bench-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+}
+
+.pitch-bench-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
   gap: 8px;
-  font-size: 0.83rem;
-  padding: 5px 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
+}
+
+.pitch-bench-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 7px 9px;
 }
 
 /* Mobile Bottom Nav */

@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Loader2, Shield, X } from 'lucide-react';
+import { Loader2, Shield, X } from 'lucide-react';
 import { translateEventText, translateEventType, translateStatLabel } from '../i18n/matchTerms';
-import { translatePlayerName } from '../i18n/playerNames';
 import { translateTeamName } from '../i18n/teamNames';
-import { t, translatePosition } from '../i18n/translations';
+import { t } from '../i18n/translations';
 import { fetchMatchDetailLive } from '../services/footballApi';
 import type { Lang, MatchDetail, MatchItem } from '../types/football';
-import { PlayerAvatar } from './PlayerAvatar';
+import { TacticalPitch } from './TacticalPitch';
 
 interface MatchDetailModalProps {
   match: MatchItem;
@@ -29,26 +28,39 @@ export function MatchDetailModal({
 
   useEffect(() => {
     let active = true;
-    setLoading(!cachedDetail);
-    fetchMatchDetailLive(match.leagueCode, match.id)
-      .then((fresh) => {
-        if (!active) return;
-        setDetail(fresh);
-        onDetailLoaded(match.id, fresh);
-      })
-      .catch(() => {
-        // Keep cached detail if offline
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+
+    const loadDetail = (showSpinner: boolean) => {
+      if (showSpinner) setLoading(true);
+      fetchMatchDetailLive(match.leagueCode, match.id)
+        .then((fresh) => {
+          if (!active) return;
+          setDetail(fresh);
+          onDetailLoaded(match.id, fresh);
+        })
+        .catch(() => {
+          // Keep cached detail if offline
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+
+    loadDetail(!cachedDetail);
+
+    // Real-time 10-second polling while match is LIVE
+    const isLive = match.status.state === 'in';
+    const intervalMs = isLive ? 10_000 : 30_000;
+    const timer = setInterval(() => loadDetail(false), intervalMs);
+
     return () => {
       active = false;
+      clearInterval(timer);
     };
-  }, [match.id, match.leagueCode]);
+  }, [match.id, match.leagueCode, match.status.state]);
 
   const homeName = translateTeamName(match.home.name, lang);
   const awayName = translateTeamName(match.away.name, lang);
+  const isLive = match.status.state === 'in';
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -57,6 +69,12 @@ export function MatchDetailModal({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Shield size={18} color="#10b981" />
             <strong>{t(lang, 'matchDetailTitle')}</strong>
+            {isLive && (
+              <span className="badge-live">
+                <span className="dot-red" />
+                {match.status.clock || t(lang, 'liveBadge')}
+              </span>
+            )}
           </div>
           <button className="icon-btn" onClick={onClose} aria-label={t(lang, 'close')}>
             <X size={16} />
@@ -89,7 +107,7 @@ export function MatchDetailModal({
                   ? 'VS'
                   : `${match.home.score ?? 0} - ${match.away.score ?? 0}`}
               </div>
-              <div style={{ fontSize: '0.76rem', color: 'var(--accent)', marginTop: 4 }}>
+              <div style={{ fontSize: '0.76rem', color: isLive ? '#fca5a5' : 'var(--accent)', marginTop: 4, fontWeight: 700 }}>
                 {match.status.clock || match.status.detail || t(lang, 'scheduledBadge')}
               </div>
               {match.venue && (
@@ -134,92 +152,7 @@ export function MatchDetailModal({
             </div>
           ) : tab === 'lineups' ? (
             detail?.rosters?.length ? (
-              <div className="pitch-box">
-                <div className="pitch-grid">
-                  {detail.rosters.map((roster) => (
-                    <div key={roster.teamId || roster.teamName} className="lineup-column">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                        <strong style={{ fontSize: '0.95rem' }}>
-                          {translateTeamName(roster.teamName, lang)}
-                        </strong>
-                        {roster.formation && (
-                          <span className="news-source">
-                            {t(lang, 'formation')} {roster.formation}
-                          </span>
-                        )}
-                      </div>
-
-                      <div style={{ fontSize: '0.75rem', color: '#6ee7b7', fontWeight: 700, marginTop: 6 }}>
-                        {t(lang, 'starters')} ({roster.starters.length})
-                      </div>
-                      <div className="lineup-list">
-                        {roster.starters.map((p) => {
-                          const displayName = translatePlayerName(p.name, lang);
-                          return (
-                            <div key={p.id || p.name} className="lineup-player-row">
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
-                                <PlayerAvatar
-                                  id={p.id}
-                                  headshot={p.headshot}
-                                  jersey={p.jersey}
-                                  name={displayName}
-                                  size={30}
-                                  accentColor="#34d399"
-                                />
-                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {displayName}
-                                </span>
-                                {p.subbedOut && (
-                                  <span style={{ color: '#f87171', display: 'inline-flex', alignItems: 'center', fontSize: '0.7rem' }} title={t(lang, 'subOut')}>
-                                    <ArrowDownLeft size={13} />
-                                  </span>
-                                )}
-                              </span>
-                              <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', flexShrink: 0 }}>
-                                {translatePosition(p.position, lang)}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      <div style={{ fontSize: '0.75rem', color: '#fbbf24', fontWeight: 700, marginTop: 14 }}>
-                        {t(lang, 'substitutes')} ({roster.substitutes.length})
-                      </div>
-                      <div className="lineup-list">
-                        {roster.substitutes.map((p) => {
-                          const displayName = translatePlayerName(p.name, lang);
-                          return (
-                            <div key={p.id || p.name} className="lineup-player-row">
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
-                                <PlayerAvatar
-                                  id={p.id}
-                                  headshot={p.headshot}
-                                  jersey={p.jersey}
-                                  name={displayName}
-                                  size={30}
-                                  accentColor="#fbbf24"
-                                />
-                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {displayName}
-                                </span>
-                                {p.subbedIn && (
-                                  <span style={{ color: '#34d399', display: 'inline-flex', alignItems: 'center', fontSize: '0.7rem' }} title={t(lang, 'subIn')}>
-                                    <ArrowUpRight size={13} />
-                                  </span>
-                                )}
-                              </span>
-                              <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', flexShrink: 0 }}>
-                                {translatePosition(p.position, lang)}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <TacticalPitch match={match} rosters={detail.rosters} lang={lang} />
             ) : (
               <div className="empty-state">{t(lang, 'lineupPending')}</div>
             )
@@ -257,7 +190,7 @@ export function MatchDetailModal({
             )
           ) : detail?.teamStats?.length === 2 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {detail.teamStats[0].statistics.slice(0, 12).map((stat, idx) => {
+              {detail.teamStats[0].statistics.slice(0, 14).map((stat, idx) => {
                 const awayStat = detail.teamStats[1].statistics[idx];
                 return (
                   <div

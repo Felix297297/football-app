@@ -22,17 +22,17 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     htBadge: '半場',
     scheduledBadge: '未開波',
     lastUpdated: '最後更新',
-    refreshNow: '立即更新',
+    refreshNow: '更新',
     refreshing: '更新中...',
-    autoRefreshOn: '自動更新',
     noMatches: '此聯賽近期暫無賽事資料',
-    viewLineup: '查看正選/後備及數據',
+    viewLineup: '查看正選陣式與數據',
     matchDetailTitle: '賽事詳情與陣容',
     tabLineups: '正選及後備',
     tabEvents: '關鍵事件',
     tabStats: '球隊數據',
-    starters: '正選十一人 (Starting XI)',
-    substitutes: '後備名單 (Substitutes)',
+    startingLineup: '正選陣式',
+    starters: '正選十一人',
+    substitutes: '後備',
     formation: '陣式',
     lineupPending: '官方正選名單將於開賽前約 1 小時公布',
     loadingDetail: '正在載入即時陣容及賽況...',
@@ -48,16 +48,34 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     points: '分',
     noStandings: '此賽事目前無積分榜（如單場友誼賽或休賽期）',
     squadTitle: '一隊名單',
-    selectTeamPrompt: '點選球隊查看球員名單、波衫號碼及位置',
     loadingSquad: '正在載入球隊陣容...',
     noSquad: '暫無此球隊的詳細名單資料',
     posGK: '龍門',
+    posCB: '中堅',
+    posLB: '左閘',
+    posRB: '右閘',
+    posLWB: '左翼衛',
+    posRWB: '右翼衛',
     posDF: '後衛',
+    posCDM: '後腰',
+    posCM: '中場中',
+    posCAM: '前腰',
+    posLM: '左中場',
+    posRM: '右中場',
     posMF: '中場',
+    posLW: '左邊鋒',
+    posRW: '右邊鋒',
+    posSS: '輔鋒',
+    posST: '中鋒',
     posFW: '前鋒',
+    groupGK: '龍門',
+    groupDF: '後防（中堅 / 左右閘）',
+    groupCDM: '防守中場（後腰）',
+    groupMF: '中場（中場中 / 前腰）',
+    groupWinger: '邊鋒（左 / 右邊鋒）',
+    groupFW: '前鋒（中鋒）',
     searchPlaceholder: '搜尋球隊、賽事或新聞...',
     newsReadMore: '閱讀原文',
-    newsAll: '全部新聞',
     rulesFormat: '賽制簡介',
     rulesTeams: '參賽隊數',
     rulesMatchdays: '賽程輪次',
@@ -65,19 +83,10 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     rulesSeason: '賽季時間表',
     rulesTiebreakers: '同分排名準則',
     rulesZones: '晉級 / 降班席位',
-    settingsTitle: '自動更新與 API 設定',
-    settingsDesc: '本 App 預設透過免費公開足球數據源及 GitHub Actions 每 15 分鐘自動更新，無需 API Key 即可使用。你亦可按需要填寫自備 API Key 方便日後擴充。',
-    settingsInterval: '前端即時刷新間隔',
-    settingsProvider: '數據來源模式',
-    settingsApiKey: '自選 API Key（選填）',
-    settingsSave: '儲存設定',
-    settingsSaved: '已儲存！',
     close: '關閉',
     subIn: '入替',
     subOut: '退下火線',
     venue: '球場',
-    dataSourceLive: '即時連線',
-    dataSourceSnapshot: 'GitHub 快照',
   },
   en: {
     appName: 'PitchPulse',
@@ -102,13 +111,13 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     lastUpdated: 'Updated',
     refreshNow: 'Refresh',
     refreshing: 'Updating...',
-    autoRefreshOn: 'Auto',
     noMatches: 'No recent or upcoming fixtures for this competition.',
-    viewLineup: 'Lineups, Subs & Stats',
+    viewLineup: 'Lineup Pitch & Stats',
     matchDetailTitle: 'Match Center & Lineups',
     tabLineups: 'Lineups & Bench',
     tabEvents: 'Key Events',
     tabStats: 'Team Stats',
+    startingLineup: 'Starting Lineup',
     starters: 'Starting XI',
     substitutes: 'Substitutes',
     formation: 'Formation',
@@ -126,16 +135,34 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     points: 'Pts',
     noStandings: 'No standings table available for this competition.',
     squadTitle: 'First-Team Squad',
-    selectTeamPrompt: 'Select a team to inspect squad players, jersey numbers & positions',
     loadingSquad: 'Loading team squad...',
     noSquad: 'Squad roster is currently unavailable for this team.',
     posGK: 'GK',
+    posCB: 'CB',
+    posLB: 'LB',
+    posRB: 'RB',
+    posLWB: 'LWB',
+    posRWB: 'RWB',
     posDF: 'DF',
+    posCDM: 'CDM',
+    posCM: 'CM',
+    posCAM: 'CAM',
+    posLM: 'LM',
+    posRM: 'RM',
     posMF: 'MF',
+    posLW: 'LW',
+    posRW: 'RW',
+    posSS: 'SS',
+    posST: 'ST',
     posFW: 'FW',
+    groupGK: 'Goalkeepers',
+    groupDF: 'Defenders (CB / LB / RB)',
+    groupCDM: 'Defensive Midfielders (CDM)',
+    groupMF: 'Central & Attacking Midfield (CM / CAM)',
+    groupWinger: 'Wingers (LW / RW)',
+    groupFW: 'Strikers & Forwards (ST / CF)',
     searchPlaceholder: 'Search teams, fixtures or news...',
     newsReadMore: 'Read full story',
-    newsAll: 'All News',
     rulesFormat: 'Competition Format',
     rulesTeams: 'Participating Teams',
     rulesMatchdays: 'Schedule / Rounds',
@@ -143,19 +170,10 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     rulesSeason: 'Season Window',
     rulesTiebreakers: 'Tiebreaker Rules',
     rulesZones: 'Qualification & Relegation Zones',
-    settingsTitle: 'Auto-Refresh & API Settings',
-    settingsDesc: 'Powered out-of-the-box by free public football endpoints + GitHub Actions auto-sync every 15 minutes (no key required). You may optionally add a personal API key for future provider expansion.',
-    settingsInterval: 'Live Refresh Interval',
-    settingsProvider: 'Data Source Mode',
-    settingsApiKey: 'Custom API Key (Optional)',
-    settingsSave: 'Save Settings',
-    settingsSaved: 'Saved!',
     close: 'Close',
     subIn: 'Sub In',
     subOut: 'Sub Out',
     venue: 'Venue',
-    dataSourceLive: 'Live Feed',
-    dataSourceSnapshot: 'GitHub Snapshot',
   },
   ja: {
     appName: 'PitchPulse',
@@ -178,17 +196,17 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     htBadge: 'HT',
     scheduledBadge: '試合前',
     lastUpdated: '最終更新',
-    refreshNow: '今すぐ更新',
+    refreshNow: '更新',
     refreshing: '更新中...',
-    autoRefreshOn: '自動更新',
     noMatches: 'この大会の直近・今後の試合データはありません。',
-    viewLineup: 'スタメン・控え・スタッツを見る',
+    viewLineup: 'フォーメーション・スタッツ',
     matchDetailTitle: '試合詳細・メンバー',
     tabLineups: 'スタメン・控え',
     tabEvents: '試合経過',
     tabStats: 'チームスタッツ',
-    starters: 'スターティングメンバー (11人)',
-    substitutes: 'リザーブ / 控え',
+    startingLineup: 'スターティングメンバー',
+    starters: '先発11人',
+    substitutes: '控え',
     formation: 'フォーメーション',
     lineupPending: '公式スタメンは通常キックオフ約1時間前に発表されます。',
     loadingDetail: '最新メンバーとスタッツを取得中...',
@@ -204,16 +222,34 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     points: '勝点',
     noStandings: 'この大会には現在順位表がありません。',
     squadTitle: '登録メンバー',
-    selectTeamPrompt: 'チームを選択して所属選手・背番号・ポジションを確認',
     loadingSquad: '選手名簿を読み込み中...',
     noSquad: 'このチームの選手名簿は現在取得できません。',
     posGK: 'GK',
+    posCB: 'CB',
+    posLB: 'LSB',
+    posRB: 'RSB',
+    posLWB: 'LWB',
+    posRWB: 'RWB',
     posDF: 'DF',
+    posCDM: 'DMF (ボランチ)',
+    posCM: 'CMF',
+    posCAM: 'OMF (トップ下)',
+    posLM: 'LMF',
+    posRM: 'RMF',
     posMF: 'MF',
+    posLW: 'LWG',
+    posRW: 'RWG',
+    posSS: 'ST',
+    posST: 'CF',
     posFW: 'FW',
+    groupGK: 'ゴールキーパー (GK)',
+    groupDF: 'ディフェンダー (CB / SB)',
+    groupCDM: 'ボランチ (DMF)',
+    groupMF: 'ミッドフィルダー (CMF / OMF)',
+    groupWinger: 'ウイング (LWG / RWG)',
+    groupFW: 'フォワード (CF / FW)',
     searchPlaceholder: 'チーム、試合、ニュースを検索...',
     newsReadMore: '記事を読む',
-    newsAll: 'すべて',
     rulesFormat: '大会方式',
     rulesTeams: '参加チーム数',
     rulesMatchdays: '試合日程・節数',
@@ -221,19 +257,10 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     rulesSeason: '開催時期',
     rulesTiebreakers: '順位決定基準',
     rulesZones: '出場権・降格ライン',
-    settingsTitle: '自動更新・API設定',
-    settingsDesc: '無料公開サッカーデータ＋GitHub Actions（15分毎自動更新）によりAPIキー不要で動作します。将来の拡張用にAPIキーを保存することも可能です。',
-    settingsInterval: 'ライブ更新間隔',
-    settingsProvider: 'データソース',
-    settingsApiKey: 'APIキー（任意）',
-    settingsSave: '設定を保存',
-    settingsSaved: '保存しました！',
     close: '閉じる',
     subIn: '途中出場',
     subOut: '途中交代',
     venue: 'スタジアム',
-    dataSourceLive: 'ライブ接続',
-    dataSourceSnapshot: 'GitHubスナップショット',
   },
 };
 
@@ -241,11 +268,173 @@ export function t(lang: Lang, key: string): string {
   return TRANSLATIONS[lang]?.[key] ?? TRANSLATIONS.en[key] ?? key;
 }
 
+export type DetailedPositionCode =
+  | 'GK'
+  | 'CB'
+  | 'LB'
+  | 'RB'
+  | 'LWB'
+  | 'RWB'
+  | 'DF'
+  | 'CDM'
+  | 'CM'
+  | 'CAM'
+  | 'LM'
+  | 'RM'
+  | 'MF'
+  | 'LW'
+  | 'RW'
+  | 'SS'
+  | 'ST'
+  | 'FW';
+
+export function normalizePositionCode(pos: string): DetailedPositionCode {
+  const p = (pos || '').trim().toUpperCase();
+  if (!p) return 'MF';
+
+  if (p === 'G' || p === 'GK' || p.includes('GOAL')) return 'GK';
+  if (p === 'LWB' || p.includes('LEFT WING-BACK') || p.includes('LEFT WINGBACK')) return 'LWB';
+  if (p === 'RWB' || p.includes('RIGHT WING-BACK') || p.includes('RIGHT WINGBACK')) return 'RWB';
+  if (p === 'LB' || p.includes('LEFT-BACK') || p.includes('LEFT BACK')) return 'LB';
+  if (p === 'RB' || p.includes('RIGHT-BACK') || p.includes('RIGHT BACK')) return 'RB';
+  if (
+    p === 'CB' ||
+    p === 'CD' ||
+    p === 'CD-L' ||
+    p === 'CD-R' ||
+    p.includes('CENTRE-BACK') ||
+    p.includes('CENTER-BACK') ||
+    p.includes('CENTER BACK') ||
+    p.includes('CENTRAL DEF')
+  ) {
+    return 'CB';
+  }
+  if (p === 'D' || p === 'DF' || p.includes('DEFEND')) return 'DF';
+
+  if (
+    p === 'DM' ||
+    p === 'CDM' ||
+    p === 'CDM-L' ||
+    p === 'CDM-R' ||
+    p.includes('DEFENSIVE MID')
+  ) {
+    return 'CDM';
+  }
+  if (p === 'AM-L' || p === 'LW' || p.includes('LEFT WING')) return 'LW';
+  if (p === 'AM-R' || p === 'RW' || p.includes('RIGHT WING')) return 'RW';
+  if (p === 'AM' || p === 'CAM' || p.includes('ATTACKING MID')) return 'CAM';
+  if (p === 'LM' || p.includes('LEFT MID')) return 'LM';
+  if (p === 'RM' || p.includes('RIGHT MID')) return 'RM';
+  if (p === 'CM' || p === 'CM-L' || p === 'CM-R' || p.includes('CENTRAL MID')) return 'CM';
+  if (p === 'M' || p === 'MF' || p.includes('MIDFIELD')) return 'MF';
+
+  if (p === 'SS' || p.includes('SECOND STRIK')) return 'SS';
+  if (
+    p === 'ST' ||
+    p === 'CF' ||
+    p.includes('CENTRE-FORWARD') ||
+    p.includes('CENTER-FORWARD') ||
+    p.includes('CENTER FORWARD') ||
+    p.includes('STRIKER')
+  ) {
+    return 'ST';
+  }
+  if (p === 'F' || p === 'FW' || p.includes('FORWARD')) return 'FW';
+
+  return 'MF';
+}
+
 export function translatePosition(pos: string, lang: Lang): string {
-  const p = (pos || '').toUpperCase();
-  if (p === 'G' || p === 'GK' || p.includes('GOAL')) return t(lang, 'posGK');
-  if (p === 'D' || p === 'DF' || p.includes('DEF') || p.includes('BACK')) return t(lang, 'posDF');
-  if (p === 'M' || p === 'MF' || p.includes('MID')) return t(lang, 'posMF');
-  if (p === 'F' || p === 'FW' || p.includes('FOR') || p.includes('STRIK') || p.includes('WING')) return t(lang, 'posFW');
-  return pos || '-';
+  const code = normalizePositionCode(pos);
+  return t(lang, `pos${code}`);
+}
+
+const NATIONALITIES: Record<string, { hk: string; ja: string }> = {
+  'england': { hk: '英格蘭', ja: 'イングランド' },
+  'spain': { hk: '西班牙', ja: 'スペイン' },
+  'france': { hk: '法國', ja: 'フランス' },
+  'germany': { hk: '德國', ja: 'ドイツ' },
+  'italy': { hk: '意大利', ja: 'イタリア' },
+  'brazil': { hk: '巴西', ja: 'ブラジル' },
+  'argentina': { hk: '阿根廷', ja: 'アルゼンチン' },
+  'portugal': { hk: '葡萄牙', ja: 'ポルトガル' },
+  'netherlands': { hk: '荷蘭', ja: 'オランダ' },
+  'belgium': { hk: '比利時', ja: 'ベルギー' },
+  'uruguay': { hk: '烏拉圭', ja: 'ウルグアイ' },
+  'croatia': { hk: '克羅地亞', ja: 'クロアチア' },
+  'morocco': { hk: '摩洛哥', ja: 'モロッコ' },
+  'turkey': { hk: '土耳其', ja: 'トルコ' },
+  'türkiye': { hk: '土耳其', ja: 'トルコ' },
+  'ivory coast': { hk: '科特迪瓦', ja: 'コートジボワール' },
+  "côte d'ivoire": { hk: '科特迪瓦', ja: 'コートジボワール' },
+  'japan': { hk: '日本', ja: '日本' },
+  'south korea': { hk: '南韓', ja: '韓国' },
+  'korea republic': { hk: '南韓', ja: '韓国' },
+  'norway': { hk: '挪威', ja: 'ノルウェー' },
+  'sweden': { hk: '瑞典', ja: 'スウェーデン' },
+  'denmark': { hk: '丹麥', ja: 'デンマーク' },
+  'switzerland': { hk: '瑞士', ja: 'スイス' },
+  'austria': { hk: '奧地利', ja: 'オーストリア' },
+  'poland': { hk: '波蘭', ja: 'ポーランド' },
+  'ukraine': { hk: '烏克蘭', ja: 'ウクライナ' },
+  'scotland': { hk: '蘇格蘭', ja: 'スコットランド' },
+  'wales': { hk: '威爾斯', ja: 'ウェールズ' },
+  'ireland': { hk: '愛爾蘭', ja: 'アイルランド' },
+  'republic of ireland': { hk: '愛爾蘭', ja: 'アイルランド' },
+  'northern ireland': { hk: '北愛爾蘭', ja: '北アイルランド' },
+  'colombia': { hk: '哥倫比亞', ja: 'コロンビア' },
+  'ecuador': { hk: '厄瓜多爾', ja: 'エクアドル' },
+  'chile': { hk: '智利', ja: 'チリ' },
+  'paraguay': { hk: '巴拉圭', ja: 'パラグアイ' },
+  'venezuela': { hk: '委內瑞拉', ja: 'ベネズエラ' },
+  'peru': { hk: '秘魯', ja: 'ペルー' },
+  'mexico': { hk: '墨西哥', ja: 'メキシコ' },
+  'united states': { hk: '美國', ja: 'アメリカ' },
+  'usa': { hk: '美國', ja: 'アメリカ' },
+  'canada': { hk: '加拿大', ja: 'カナダ' },
+  'senegal': { hk: '塞內加爾', ja: 'セネガル' },
+  'nigeria': { hk: '尼日利亞', ja: 'ナイジェリア' },
+  'ghana': { hk: '加納', ja: 'ガーナ' },
+  'cameroon': { hk: '喀麥隆', ja: 'カメルーン' },
+  'egypt': { hk: '埃及', ja: 'エジプト' },
+  'algeria': { hk: '阿爾及利亞', ja: 'アルジェリア' },
+  'mali': { hk: '馬里', ja: 'マリ' },
+  'guinea': { hk: '畿內亞', ja: 'ギニア' },
+  'burkina faso': { hk: '布基納法索', ja: 'ブルキナファソ' },
+  'serbia': { hk: '塞爾維亞', ja: 'セルビア' },
+  'czechia': { hk: '捷克', ja: 'チェコ' },
+  'czech republic': { hk: '捷克', ja: 'チェコ' },
+  'slovakia': { hk: '斯洛伐克', ja: 'スロバキア' },
+  'slovenia': { hk: '斯洛文尼亞', ja: 'スロベニア' },
+  'hungary': { hk: '匈牙利', ja: 'ハンガリー' },
+  'romania': { hk: '羅馬尼亞', ja: 'ルーマニア' },
+  'greece': { hk: '希臘', ja: 'ギリシャ' },
+  'georgia': { hk: '格魯吉亞', ja: 'ジョージア' },
+  'bosnia and herzegovina': { hk: '波斯尼亞', ja: 'ボスニア' },
+  'montenegro': { hk: '黑山', ja: 'モンテネグロ' },
+  'albania': { hk: '阿爾巴尼亞', ja: 'アルバニア' },
+  'iceland': { hk: '冰島', ja: 'アイスランド' },
+  'finland': { hk: '芬蘭', ja: 'フィンランド' },
+  'australia': { hk: '澳洲', ja: 'オーストラリア' },
+  'new zealand': { hk: '新西蘭', ja: 'ニュージーランド' },
+  'iran': { hk: '伊朗', ja: 'イラン' },
+  'china': { hk: '中國', ja: '中国' },
+  'hong kong': { hk: '香港', ja: '香港' },
+  'jamaica': { hk: '牙買加', ja: 'ジャマイカ' },
+  'dr congo': { hk: '剛果民主共和國', ja: 'コンゴ民主共和国' },
+  'angola': { hk: '安哥拉', ja: 'アンゴラ' },
+  'tunisia': { hk: '突尼斯', ja: 'チュニジア' },
+  'israel': { hk: '以色列', ja: 'イスラエル' },
+  'armenia': { hk: '亞美尼亞', ja: 'アルメニア' },
+  'russia': { hk: '俄羅斯', ja: 'ロシア' },
+  'costa rica': { hk: '哥斯達黎加', ja: 'コスタリカ' },
+};
+
+export function translateNationality(country: string | undefined, lang: Lang): string {
+  if (!country) return '';
+  if (lang === 'en') return country;
+  const key = country.trim().toLowerCase();
+  const entry = NATIONALITIES[key];
+  if (entry) return lang === 'zh-HK' ? entry.hk : entry.ja;
+  return country;
 }
