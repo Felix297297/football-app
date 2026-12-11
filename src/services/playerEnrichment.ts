@@ -5,7 +5,8 @@ export interface PlayerEnrichedMeta {
 }
 
 const CACHE_KEY = 'pitchpulse_player_meta_v2';
-const CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days
+const CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days for hits
+const MISS_TTL_MS = 1000 * 60 * 5; // 5 minutes for misses/rate-limits
 
 let memoryCache: Record<string, PlayerEnrichedMeta> | null = null;
 const inflight = new Map<string, Promise<PlayerEnrichedMeta>>();
@@ -54,7 +55,8 @@ export function getCachedPlayerMeta(name: string): PlayerEnrichedMeta | undefine
   const cache = loadCache();
   const entry = cache[normalizeKey(name)];
   if (!entry) return undefined;
-  if (Date.now() - entry.checkedAt > CACHE_TTL_MS) return undefined;
+  const ttl = entry.photo || entry.position ? CACHE_TTL_MS : MISS_TTL_MS;
+  if (Date.now() - entry.checkedAt > ttl) return undefined;
   return entry;
 }
 

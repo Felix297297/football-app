@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Users } from 'lucide-react';
-import { translatePlayerName } from '../i18n/playerNames';
+import { getKnownPlayerPosition, translatePlayerName } from '../i18n/playerNames';
 import { translateTeamName } from '../i18n/teamNames';
 import {
   normalizePositionCode,
@@ -21,18 +21,19 @@ interface TeamsViewProps {
   onSelectTeamId: (teamId: string) => void;
 }
 
-type SquadGroupKey = 'GK' | 'DF' | 'CDM' | 'MF' | 'Winger' | 'FW';
+type SquadGroupKey = 'GK' | 'CB' | 'FB' | 'DF' | 'CDM' | 'CM' | 'CAM' | 'Winger' | 'FW';
 
 function positionGroup(pos: string): SquadGroupKey {
   const code = normalizePositionCode(pos);
   if (code === 'GK') return 'GK';
-  if (code === 'CB' || code === 'LB' || code === 'RB' || code === 'LWB' || code === 'RWB' || code === 'DF') {
-    return 'DF';
-  }
+  if (code === 'CB') return 'CB';
+  if (code === 'LB' || code === 'RB' || code === 'LWB' || code === 'RWB') return 'FB';
+  if (code === 'DF') return 'DF';
   if (code === 'CDM') return 'CDM';
+  if (code === 'CAM') return 'CAM';
   if (code === 'LW' || code === 'RW') return 'Winger';
   if (code === 'ST' || code === 'SS' || code === 'FW') return 'FW';
-  return 'MF';
+  return 'CM';
 }
 
 export function TeamsView({
@@ -102,9 +103,12 @@ export function TeamsView({
   const grouped = useMemo(() => {
     const groups: Record<SquadGroupKey, Array<SquadPlayer & { effectivePos: string }>> = {
       GK: [],
+      CB: [],
+      FB: [],
       DF: [],
       CDM: [],
-      MF: [],
+      CM: [],
+      CAM: [],
       Winger: [],
       FW: [],
     };
@@ -115,7 +119,8 @@ export function TeamsView({
         .trim()
         .toLowerCase();
       const cachedPos = getCachedPlayerMeta(p.name)?.position;
-      const effectivePos = detailedPositions[normName] || cachedPos || p.position;
+      const effectivePos =
+        detailedPositions[normName] || cachedPos || getKnownPlayerPosition(p.name) || p.position;
       groups[positionGroup(effectivePos)].push({ ...p, effectivePos });
     }
     return groups;
@@ -125,7 +130,7 @@ export function TeamsView({
     return <div className="empty-state">{t(lang, 'noSquad')}</div>;
   }
 
-  const groupOrder: SquadGroupKey[] = ['GK', 'DF', 'CDM', 'MF', 'Winger', 'FW'];
+  const groupOrder: SquadGroupKey[] = ['GK', 'CB', 'FB', 'DF', 'CDM', 'CM', 'CAM', 'Winger', 'FW'];
 
   return (
     <div className="teams-layout">

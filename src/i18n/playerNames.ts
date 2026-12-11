@@ -237,10 +237,31 @@ const PLAYER_DICTIONARY: Record<string, { hk: string; ja: string }> = {
   'nuno mendes': { hk: '紐奴文迪斯', ja: 'ヌーノ・メンデス' },
   'willian pacho': { hk: '柏曹', ja: 'ウィリアン・パチョ' },
   'desire doue': { hk: '杜爾', ja: 'デジレ・ドゥエ' },
+  'denzel dumfries': { hk: '丹費斯', ja: 'デンゼル・ダンフリース' },
+};
+
+// Instant tactical role fallback for top players before external enrichment finishes
+const KNOWN_PLAYER_POSITIONS: Record<string, string> = {
+  'thibaut courtois': 'GK', 'andriy lunin': 'GK', 'alisson': 'GK', 'alisson becker': 'GK', 'ederson': 'GK', 'david raya': 'GK', 'andre onana': 'GK', 'manuel neuer': 'GK', 'jan oblak': 'GK', 'gianluigi donnarumma': 'GK', 'mike maignan': 'GK', 'emiliano martinez': 'GK', 'unai simon': 'GK', 'marc-andre ter stegen': 'GK',
+  'antonio rudiger': 'CB', 'eder militao': 'CB', 'ibrahima konate': 'CB', 'dean huijsen': 'CB', 'raul asencio': 'CB', 'david alaba': 'CB', 'virgil van dijk': 'CB', 'william saliba': 'CB', 'gabriel magalhaes': 'CB', 'ruben dias': 'CB', 'john stones': 'CB', 'manuel akanji': 'CB', 'cristian romero': 'CB', 'micky van de ven': 'CB', 'lisandro martinez': 'CB', 'matthijs de ligt': 'CB', 'harry maguire': 'CB', 'pau cubarsi': 'CB', 'ronald araujo': 'CB', 'dayot upamecano': 'CB', 'kim min-jae': 'CB', 'alessandro bastoni': 'CB', 'marquinhos': 'CB', 'willian pacho': 'CB', 'aymeric laporte': 'CB', 'robin le normand': 'CB', 'marc guehi': 'CB', 'levi colwill': 'CB',
+  'trent alexander-arnold': 'RB', 'dani carvajal': 'RB', 'daniel carvajal': 'RB', 'denzel dumfries': 'RB', 'achraf hakimi': 'RB', 'kyle walker': 'RB', 'reece james': 'RB', 'malo gusto': 'RB', 'ben white': 'RB', 'jurrien timber': 'RB', 'pedro porro': 'RB', 'diogo dalot': 'RB', 'jules kounde': 'RB', 'jeremie frimpong': 'RWB', 'joshua kimmich': 'RB',
+  'marc cucurella': 'LB', 'ferland mendy': 'LB', 'alvaro carreras': 'LB', 'fran garcia': 'LB', 'andrew robertson': 'LB', 'josko gvardiol': 'LB', 'alphonso davies': 'LB', 'theo hernandez': 'LB', 'nuno mendes': 'LB', 'alejandro balde': 'LB', 'luke shaw': 'LB', 'riccardo calafiori': 'LB', 'alejandro grimaldo': 'LWB', 'nathan ake': 'LB',
+  'aurelien tchouameni': 'CDM', 'eduardo camavinga': 'CDM', 'rodri': 'CDM', 'declan rice': 'CDM', 'moises caicedo': 'CDM', 'casemiro': 'CDM', 'ryan gravenberch': 'CDM', 'wataru endo': 'CDM', 'granit xhaka': 'CDM', 'martin zubimendi': 'CDM', 'hakan calhanoglu': 'CDM', 'joao neves': 'CDM', 'vitinha': 'CDM',
+  'federico valverde': 'CM', 'luka modric': 'CM', 'pedri': 'CM', 'gavi': 'CM', 'frenkie de jong': 'CM', 'alexis mac allister': 'CM', 'curtis jones': 'CM', 'enzo fernandez': 'CM', 'kobbie mainoo': 'CM', 'mateo kovacic': 'CM', 'nicolo barella': 'CM', 'bruno guimaraes': 'CM', 'fabian ruiz': 'CM', 'mikel merino': 'CM', 'scott mctominay': 'CM',
+  'jude bellingham': 'CAM', 'arda guler': 'CAM', 'bernardo silva': 'CAM', 'kevin de bruyne': 'CAM', 'phil foden': 'CAM', 'martin odegaard': 'CAM', 'cole palmer': 'CAM', 'bruno fernandes': 'CAM', 'james maddison': 'CAM', 'dominik szoboszlai': 'CAM', 'dani olmo': 'CAM', 'jamal musiala': 'CAM', 'florian wirtz': 'CAM', 'julian brandt': 'CAM', 'eberechi eze': 'CAM', 'paulo dybala': 'CAM', 'fermin lopez': 'CAM', 'lee kang-in': 'CAM', 'daichi kamada': 'CAM',
+  'vinicius junior': 'LW', 'luis diaz': 'LW', 'gabriel martinelli': 'LW', 'leandro trossard': 'LW', 'cody gakpo': 'LW', 'marcus rashford': 'LW', 'alejandro garnacho': 'LW', 'son heung-min': 'LW', 'heung-min son': 'LW', 'anthony gordon': 'LW', 'jeremy doku': 'LW', 'kaoru mitoma': 'LW', 'raphinha': 'LW', 'nico williams': 'LW', 'rafael leao': 'LW', 'khvicha kvaratskhelia': 'LW', 'bradley barcola': 'LW', 'kingsley coman': 'LW', 'pedro neto': 'LW',
+  'rodrygo': 'RW', 'brahim diaz': 'RW', 'bukayo saka': 'RW', 'mohamed salah': 'RW', 'lamine yamal': 'RW', 'ousmane dembele': 'RW', 'michael olise': 'RW', 'leroy sane': 'RW', 'serge gnabry': 'RW', 'dejan kulusevski': 'RW', 'jarrod bowen': 'RW', 'noni madueke': 'RW', 'amad diallo': 'RW', 'savinho': 'RW', 'christian pulisic': 'RW', 'takefusa kubo': 'RW', 'ritsu doan': 'RW', 'junya ito': 'RW', 'desire doue': 'RW', 'lionel messi': 'RW',
+  'kylian mbappe': 'ST', 'endrick': 'ST', 'erling haaland': 'ST', 'harry kane': 'ST', 'robert lewandowski': 'ST', 'lautaro martinez': 'ST', 'marcus thuram': 'ST', 'alexander isak': 'ST', 'ollie watkins': 'ST', 'darwin nunez': 'ST', 'diogo jota': 'ST', 'kai havertz': 'ST', 'nicolas jackson': 'ST', 'rasmus hojlund': 'ST', 'dominic solanke': 'ST', 'julian alvarez': 'ST', 'antoine griezmann': 'SS', 'alvaro morata': 'ST', 'dusan vlahovic': 'ST', 'romelu lukaku': 'ST', 'viktor gyokeres': 'ST', 'serhou guirassy': 'ST', 'matheus cunha': 'ST', 'cristiano ronaldo': 'ST', 'omar marmoush': 'ST',
 };
 
 function stripDiacritics(input: string): string {
   return input.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+export function getKnownPlayerPosition(englishName: string): string | undefined {
+  if (!englishName) return undefined;
+  const key = stripDiacritics(englishName.trim().toLowerCase());
+  return KNOWN_PLAYER_POSITIONS[key];
 }
 
 export function translatePlayerName(englishName: string, lang: Lang): string {
