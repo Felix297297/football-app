@@ -1,0 +1,18 @@
+{
+  "name": "PitchPulse 球壇脈搏",
+  "short_name": "球壇脈搏",
+  "description": "即時足球賽程、聯賽章程、積分榜、正選後備陣容及足球新聞",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

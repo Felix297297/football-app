@@ -1,0 +1,159 @@
+export type Lang = 'zh-HK' | 'en' | 'ja';
+
+export type LeagueCategory = 'top5' | 'uefa' | 'intl';
+
+export type NavTab = 'matches' | 'standings' | 'teams' | 'news' | 'rules';
+
+export interface LeagueConfig {
+  code: string;
+  category: LeagueCategory;
+  countryCode: string;
+  accent: string;
+  name: Record<Lang, string>;
+  shortName: Record<Lang, string>;
+  rules: Record<
+    Lang,
+    {
+      format: string;
+      teamsCount: string;
+      matchdays: string;
+      pointsSystem: string;
+      tiebreakers: string[];
+      qualificationZones: Array<{ label: string; color: string; spots: string }>;
+      seasonWindow: string;
+    }
+  >;
+}
+
+export interface MatchTeamSide {
+  id: string;
+  name: string;
+  shortName: string;
+  logo: string;
+  score: number | null;
+  form: string;
+  winner: boolean;
+}
+
+export interface MatchItem {
+  id: string;
+  leagueCode: string;
+  date: string;
+  name: string;
+  venue: string;
+  status: {
+    state: 'pre' | 'in' | 'post' | string;
+    completed: boolean;
+    detail: string;
+    clock: string;
+  };
+  home: MatchTeamSide;
+  away: MatchTeamSide;
+}
+
+export interface LineupPlayer {
+  id: string;
+  name: string;
+  jersey: string;
+  position: string;
+  starter: boolean;
+  subbedIn: boolean;
+  subbedOut: boolean;
+  formationPlace: number | null;
+  stats: Record<string, number | string>;
+}
+
+export interface TeamLineup {
+  teamId: string;
+  teamName: string;
+  homeAway: string;
+  formation: string;
+  starters: LineupPlayer[];
+  substitutes: LineupPlayer[];
+}
+
+export interface KeyMatchEvent {
+  id: string;
+  type: string;
+  clock: string;
+  teamId: string;
+  teamName: string;
+  text: string;
+  scoringPlay: boolean;
+}
+
+export interface TeamStatGroup {
+  teamId: string;
+  teamName: string;
+  statistics: Array<{ name: string; label: string; value: string }>;
+}
+
+export interface MatchDetail {
+  rosters: TeamLineup[];
+  keyEvents: KeyMatchEvent[];
+  teamStats: TeamStatGroup[];
+}
+
+export interface StandingRow {
+  rank: number;
+  teamId: string;
+  teamName: string;
+  shortName: string;
+  logo: string;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  gf: number;
+  ga: number;
+  gd: number;
+  points: number;
+  note: string;
+  noteColor: string;
+}
+
+export interface StandingGroup {
+  name: string;
+  rows: StandingRow[];
+}
+
+export interface TeamInfo {
+  id: string;
+  name: string;
+  shortName: string;
+  abbreviation: string;
+  logo: string;
+  color: string;
+  venue: string;
+}
+
+export interface SquadPlayer {
+  id: string;
+  name: string;
+  jersey: string;
+  position: string;
+  age?: number;
+  nationality?: string;
+  height?: string;
+  headshot?: string;
+  appearances?: number;
+  goals?: number;
+  assists?: number;
+}
+
+export interface NewsArticle {
+  id: string;
+  title: string;
+  summary: string;
+  url: string;
+  image: string;
+  published: string;
+  source: string;
+  leagueCode: string;
+}
+
+export interface ApiSettings {
+  autoRefreshSeconds: number;
+  provider: 'espn-free' | 'api-football' | 'football-data';
+  apiKey: string;
+}
