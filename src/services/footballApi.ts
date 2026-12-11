@@ -41,13 +41,6 @@ function formatDateYYYYMMDD(date: Date): string {
   return `${y}${m}${d}`;
 }
 
-function getDateRangeParam(daysBack = 7, daysForward = 14): string {
-  const now = new Date();
-  const start = new Date(now.getTime() - daysBack * 86400_000);
-  const end = new Date(now.getTime() + daysForward * 86400_000);
-  return `${formatDateYYYYMMDD(start)}-${formatDateYYYYMMDD(end)}`;
-}
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function normalizeMatch(event: any, leagueCode: string): MatchItem | null {
   const comp = event?.competitions?.[0];
@@ -104,6 +97,7 @@ function normalizeSummary(summaryJson: any): MatchDetail {
       name: p.athlete?.displayName || p.athlete?.shortName || 'Unknown',
       jersey: p.jersey || '',
       position: p.position?.abbreviation || p.position?.name || '',
+      headshot: p.athlete?.headshot?.href || '',
       starter: Boolean(p.starter),
       subbedIn: Boolean(p.subbedIn),
       subbedOut: Boolean(p.subbedOut),
@@ -227,14 +221,62 @@ export async function loadStaticSnapshots(): Promise<SnapshotBundle> {
   };
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function pickNearbyCalendarDates(calendar: any[], anchorIso: string | undefined, maxPast = 2, maxFuture = 4): string[] {
+  if (!Array.isArray(calendar) || !calendar.length) return [];
+  const anchorMs = anchorIso ? new Date(anchorIso).getTime() : Date.now();
+  const unique = new Map<string, { ymd: string; ms: number }>();
+
+  for (const c of calendar) {
+    const iso = typeof c === 'string' ? c : c?.value || c?.startDate;
+    if (!iso) continue;
+    const ms = new Date(iso).getTime();
+    if (Number.isNaN(ms)) continue;
+    const ymd = formatDateYYYYMMDD(new Date(ms));
+    unique.set(ymd, { ymd, ms });
+  }
+
+  const sorted = Array.from(unique.values()).sort((a, b) => a.ms - b.ms);
+  const past = sorted.filter((x) => x.ms < anchorMs - 43200_000).slice(-maxPast);
+  const future = sorted.filter((x) => x.ms >= anchorMs - 43200_000).slice(0, maxFuture);
+  return [...past, ...future].map((x) => x.ymd);
+}
+
 export async function fetchLeagueMatchesLive(leagueCode: string): Promise<MatchItem[]> {
   const res = await fetch(
     `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/scoreboard`
   );
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
+  const initial = await res.json();
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (data.events || []).map((ev: any) => normalizeMatch(ev, leagueCode)).filter(Boolean) as MatchItem[];
+  const eventMap = new Map<string, any>();
+  for (const ev of initial.events || []) eventMap.set(String(ev.id), ev);
+
+  const anchor = initial.day?.date || initial.events?.[0]?.date;
+  const calendar = initial.leagues?.[0]?.calendar || [];
+  const ymds = pickNearbyCalendarDates(calendar, anchor, 2, 4);
+
+  if (ymds.length) {
+    const results = await Promise.allSettled(
+      ymds.map((ymd) =>
+        fetch(
+          `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/scoreboard?dates=${ymd}`
+        ).then((r) => (r.ok ? r.json() : null))
+      )
+    );
+    for (const r of results) {
+      if (r.status === 'fulfilled' && r.value?.events) {
+        for (const ev of r.value.events) {
+          eventMap.set(String(ev.id), ev);
+        }
+      }
+    }
+  }
+
+  return Array.from(eventMap.values())
+    .map((ev) => normalizeMatch(ev, leagueCode))
+    .filter(Boolean) as MatchItem[];
 }
 
 export async function fetchLeagueStandingsLive(leagueCode: string): Promise<StandingGroup[]> {

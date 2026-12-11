@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Loader2, Shield, X } from 'lucide-react';
+import { translateEventText, translateEventType, translateStatLabel } from '../i18n/matchTerms';
+import { translatePlayerName } from '../i18n/playerNames';
 import { translateTeamName } from '../i18n/teamNames';
 import { t, translatePosition } from '../i18n/translations';
 import { fetchMatchDetailLive } from '../services/footballApi';
 import type { Lang, MatchDetail, MatchItem } from '../types/football';
+import { PlayerAvatar } from './PlayerAvatar';
 
 interface MatchDetailModalProps {
   match: MatchItem;
@@ -150,44 +153,68 @@ export function MatchDetailModal({
                         {t(lang, 'starters')} ({roster.starters.length})
                       </div>
                       <div className="lineup-list">
-                        {roster.starters.map((p) => (
-                          <div key={p.id || p.name} className="lineup-player-row">
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                              <strong style={{ color: '#34d399', minWidth: 22 }}>{p.jersey || '-'}</strong>
-                              <span>{p.name}</span>
-                              {p.subbedOut && (
-                                <span style={{ color: '#f87171', display: 'inline-flex', alignItems: 'center', fontSize: '0.7rem' }} title={t(lang, 'subOut')}>
-                                  <ArrowDownLeft size={13} />
+                        {roster.starters.map((p) => {
+                          const displayName = translatePlayerName(p.name, lang);
+                          return (
+                            <div key={p.id || p.name} className="lineup-player-row">
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                                <PlayerAvatar
+                                  id={p.id}
+                                  headshot={p.headshot}
+                                  jersey={p.jersey}
+                                  name={displayName}
+                                  size={30}
+                                  accentColor="#34d399"
+                                />
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {displayName}
                                 </span>
-                              )}
-                            </span>
-                            <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                              {translatePosition(p.position, lang)}
-                            </span>
-                          </div>
-                        ))}
+                                {p.subbedOut && (
+                                  <span style={{ color: '#f87171', display: 'inline-flex', alignItems: 'center', fontSize: '0.7rem' }} title={t(lang, 'subOut')}>
+                                    <ArrowDownLeft size={13} />
+                                  </span>
+                                )}
+                              </span>
+                              <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', flexShrink: 0 }}>
+                                {translatePosition(p.position, lang)}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
 
                       <div style={{ fontSize: '0.75rem', color: '#fbbf24', fontWeight: 700, marginTop: 14 }}>
                         {t(lang, 'substitutes')} ({roster.substitutes.length})
                       </div>
                       <div className="lineup-list">
-                        {roster.substitutes.map((p) => (
-                          <div key={p.id || p.name} className="lineup-player-row">
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                              <strong style={{ color: '#fbbf24', minWidth: 22 }}>{p.jersey || '-'}</strong>
-                              <span>{p.name}</span>
-                              {p.subbedIn && (
-                                <span style={{ color: '#34d399', display: 'inline-flex', alignItems: 'center', fontSize: '0.7rem' }} title={t(lang, 'subIn')}>
-                                  <ArrowUpRight size={13} />
+                        {roster.substitutes.map((p) => {
+                          const displayName = translatePlayerName(p.name, lang);
+                          return (
+                            <div key={p.id || p.name} className="lineup-player-row">
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                                <PlayerAvatar
+                                  id={p.id}
+                                  headshot={p.headshot}
+                                  jersey={p.jersey}
+                                  name={displayName}
+                                  size={30}
+                                  accentColor="#fbbf24"
+                                />
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {displayName}
                                 </span>
-                              )}
-                            </span>
-                            <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                              {translatePosition(p.position, lang)}
-                            </span>
-                          </div>
-                        ))}
+                                {p.subbedIn && (
+                                  <span style={{ color: '#34d399', display: 'inline-flex', alignItems: 'center', fontSize: '0.7rem' }} title={t(lang, 'subIn')}>
+                                    <ArrowUpRight size={13} />
+                                  </span>
+                                )}
+                              </span>
+                              <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', flexShrink: 0 }}>
+                                {translatePosition(p.position, lang)}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   ))}
@@ -215,9 +242,12 @@ export function MatchDetailModal({
                     <strong style={{ color: '#34d399', minWidth: 44 }}>{ev.clock || '-'}</strong>
                     <div>
                       <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
-                        {ev.type} {ev.teamName ? `· ${translateTeamName(ev.teamName, lang)}` : ''}
+                        {translateEventType(ev.type, lang)}{' '}
+                        {ev.teamName ? `· ${translateTeamName(ev.teamName, lang)}` : ''}
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{ev.text}</div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                        {translateEventText(ev.text, lang)}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -244,8 +274,8 @@ export function MatchDetailModal({
                     }}
                   >
                     <strong style={{ color: '#34d399' }}>{stat.value}</strong>
-                    <span style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
-                      {stat.label}
+                    <span style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
+                      {translateStatLabel(stat.label, stat.name, lang)}
                     </span>
                     <strong style={{ textAlign: 'right', color: '#60a5fa' }}>{awayStat?.value ?? '-'}</strong>
                   </div>

@@ -56,6 +56,7 @@ export interface LineupPlayer {
   name: string;
   jersey: string;
   position: string;
+  headshot?: string;
   starter: boolean;
   subbedIn: boolean;
   subbedOut: boolean;

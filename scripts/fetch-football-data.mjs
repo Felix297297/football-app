@@ -27,11 +27,57 @@ function formatDateYYYYMMDD(date) {
   return `${y}${m}${d}`;
 }
 
-function getDateRangeParam(daysBack = 7, daysForward = 14) {
-  const now = new Date();
-  const start = new Date(now.getTime() - daysBack * 86400_000);
-  const end = new Date(now.getTime() + daysForward * 86400_000);
-  return `${formatDateYYYYMMDD(start)}-${formatDateYYYYMMDD(end)}`;
+function pickNearbyCalendarDates(calendar, anchorIso, maxPast = 2, maxFuture = 4) {
+  if (!Array.isArray(calendar) || !calendar.length) return [];
+  const anchorMs = anchorIso ? new Date(anchorIso).getTime() : Date.now();
+  const parsed = calendar
+    .map((c) => {
+      const iso = typeof c === 'string' ? c : c?.value || c?.startDate;
+      if (!iso) return null;
+      const ms = new Date(iso).getTime();
+      if (Number.isNaN(ms)) return null;
+      return { ymd: formatDateYYYYMMDD(new Date(ms)), ms };
+    })
+    .filter(Boolean);
+
+  const unique = new Map();
+  for (const item of parsed) unique.set(item.ymd, item);
+  const sorted = Array.from(unique.values()).sort((a, b) => a.ms - b.ms);
+
+  const past = sorted.filter((x) => x.ms < anchorMs - 43200_000).slice(-maxPast);
+  const future = sorted.filter((x) => x.ms >= anchorMs - 43200_000).slice(0, maxFuture);
+  return [...past, ...future].map((x) => x.ymd);
+}
+
+async function fetchLeagueScoreboardWindow(leagueCode) {
+  const initial = await fetchJson(
+    `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/scoreboard`
+  );
+  const anchor = initial.day?.date || initial.events?.[0]?.date;
+  const calendar = initial.leagues?.[0]?.calendar || [];
+  const ymds = pickNearbyCalendarDates(calendar, anchor, 2, 4);
+
+  const eventMap = new Map();
+  for (const ev of initial.events || []) eventMap.set(String(ev.id), ev);
+
+  if (ymds.length) {
+    const results = await Promise.allSettled(
+      ymds.map((ymd) =>
+        fetchJson(
+          `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/scoreboard?dates=${ymd}`
+        )
+      )
+    );
+    for (const r of results) {
+      if (r.status === 'fulfilled') {
+        for (const ev of r.value.events || []) {
+          eventMap.set(String(ev.id), ev);
+        }
+      }
+    }
+  }
+
+  return Array.from(eventMap.values());
 }
 
 async function fetchJson(url, timeoutMs = 15000) {
@@ -123,6 +169,7 @@ function normalizeSummary(summaryJson) {
       name: p.athlete?.displayName || p.athlete?.shortName || 'Unknown',
       jersey: p.jersey || '',
       position: p.position?.abbreviation || p.position?.name || '',
+      headshot: p.athlete?.headshot?.href || '',
       starter: Boolean(p.starter),
       subbedIn: Boolean(p.subbedIn),
       subbedOut: Boolean(p.subbedOut),
@@ -283,7 +330,6 @@ async function main() {
   console.log('[PitchPulse] Starting football data fetch...');
   await fs.mkdir(OUT_DIR, { recursive: true });
 
-  const dateRange = getDateRangeParam(7, 14);
   const allMatches = [];
   const matchDetails = {};
   const standingsByLeague = {};
@@ -293,14 +339,14 @@ async function main() {
   for (const league of LEAGUES) {
     console.log(`[PitchPulse] Fetching ${league.code} (${league.name})...`);
     const [sbRes, stRes, tmRes, nwRes] = await Promise.allSettled([
-      fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${league.code}/scoreboard`),
+      fetchLeagueScoreboardWindow(league.code),
       fetchJson(`https://site.api.espn.com/apis/v2/sports/soccer/${league.code}/standings`),
       fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${league.code}/teams`),
       fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${league.code}/news`),
     ]);
 
     if (sbRes.status === 'fulfilled') {
-      const events = sbRes.value.events || [];
+      const events = sbRes.value || [];
       const normalized = events.map((e) => normalizeMatch(e, league.code)).filter(Boolean);
       allMatches.push(...normalized);
 
@@ -381,7 +427,7 @@ async function main() {
     fs.writeFile(path.join(OUT_DIR, 'matches.json'), JSON.stringify({ updatedAt, matches: allMatches, details: matchDetails })),
     fs.writeFile(path.join(OUT_DIR, 'standings.json'), JSON.stringify({ updatedAt, leagues: standingsByLeague })),
     fs.writeFile(path.join(OUT_DIR, 'teams.json'), JSON.stringify({ updatedAt, leagues: teamsByLeague })),
-    fs.writeFile(path.join(OUT_DIR, 'news.json'), JSON.stringify({ updatedAt, articles: dedupedNews.slice(0, 80) })),
+    fs.writeFile(path.join(OUT_DIR, 'news.json'), JSON.stringify({ updatedAt, articles: dedupedNews.slice(0, 120) })),
   ]);
 
   console.log('[PitchPulse] Done!', meta.counts);

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2, Users } from 'lucide-react';
+import { translatePlayerName } from '../i18n/playerNames';
 import { translateTeamName } from '../i18n/teamNames';
 import { t, translatePosition } from '../i18n/translations';
 import { fetchTeamRosterLive } from '../services/footballApi';
 import type { Lang, SquadPlayer, TeamInfo } from '../types/football';
+import { PlayerAvatar } from './PlayerAvatar';
 
 interface TeamsViewProps {
   leagueCode: string;
@@ -139,21 +141,31 @@ export function TeamsView({
                     {translatePosition(bucket, lang)} ({grouped[bucket].length})
                   </div>
                   <div className="player-grid">
-                    {grouped[bucket].map((p) => (
-                      <div key={p.id || p.name} className="player-card">
-                        <div className="jersey-badge">{p.jersey || '-'}</div>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: '0.88rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {p.name}
-                          </div>
-                          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                            {translatePosition(p.position, lang)}
-                            {p.age ? ` · ${p.age}` : ''}
-                            {p.nationality ? ` · ${p.nationality}` : ''}
+                    {grouped[bucket].map((p) => {
+                      const displayName = translatePlayerName(p.name, lang);
+                      return (
+                        <div key={p.id || p.name} className="player-card">
+                          <PlayerAvatar
+                            id={p.id}
+                            headshot={p.headshot}
+                            jersey={p.jersey}
+                            name={displayName}
+                            size={40}
+                            accentColor="#34d399"
+                          />
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 700, fontSize: '0.88rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {displayName}
+                            </div>
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                              {translatePosition(p.position, lang)}
+                              {p.age ? ` · ${p.age}` : ''}
+                              {p.nationality ? ` · ${p.nationality}` : ''}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               ) : null

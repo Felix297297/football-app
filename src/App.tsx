@@ -190,7 +190,7 @@ export default function App() {
   const filteredNews = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return news.filter((a) => {
-      if (selectedLeague !== 'all' && a.leagueCode !== 'global' && a.leagueCode !== selectedLeague) {
+      if (selectedLeague !== 'all' && a.leagueCode !== selectedLeague) {
         return false;
       }
       if (q && !`${a.title} ${a.summary} ${a.source}`.toLowerCase().includes(q)) return false;
