@@ -402,21 +402,24 @@ select {
   margin-bottom: 22px;
 }
 
-.league-group-header {
-  display: inline-flex;
+.date-group-header {
+  display: flex;
   align-items: center;
-  gap: 7px;
-  background: none;
-  border: none;
+  gap: 8px;
   color: var(--text-primary);
-  font-size: 0.96rem;
+  font-size: 0.94rem;
   font-weight: 800;
-  padding: 4px 2px 10px;
-  cursor: pointer;
+  padding: 6px 2px 10px;
 }
 
-.league-group-header:hover {
-  color: var(--accent);
+.date-group-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  padding: 1px 8px;
+  border-radius: 999px;
 }
 
 .match-grid {

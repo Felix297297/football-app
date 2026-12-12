@@ -43,6 +43,45 @@ function loadSavedLang(): Lang {
   return 'zh-HK';
 }
 
+function getLocalDateKey(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'unknown';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function formatDateGroupHeader(iso: string, lang: Lang): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const targetStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((targetStart - todayStart) / 86400_000);
+
+  const locale = lang === 'zh-HK' ? 'zh-HK' : lang === 'ja' ? 'ja-JP' : 'en-GB';
+  const formatted = new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+    weekday: 'short',
+  }).format(d);
+
+  if (diffDays === 0) {
+    const prefix = lang === 'zh-HK' ? '今日' : lang === 'ja' ? '今日' : 'Today';
+    return `${prefix} · ${formatted}`;
+  }
+  if (diffDays === 1) {
+    const prefix = lang === 'zh-HK' ? '明日' : lang === 'ja' ? '明日' : 'Tomorrow';
+    return `${prefix} · ${formatted}`;
+  }
+  if (diffDays === -1) {
+    const prefix = lang === 'zh-HK' ? '昨日' : lang === 'ja' ? '昨日' : 'Yesterday';
+    return `${prefix} · ${formatted}`;
+  }
+  return formatted;
+}
+
 export default function App() {
   const [lang, setLang] = useState<Lang>(loadSavedLang);
   const [activeTab, setActiveTab] = useState<NavTab>('matches');
@@ -237,19 +276,20 @@ export default function App() {
     return [...subset].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   }, [leagueMatches, matchFilter]);
 
-  const groupedByLeague = useMemo(() => {
+  const groupedByDate = useMemo(() => {
     if (selectedLeague !== 'all') return null;
-    const order = LEAGUES.map((l) => l.code);
-    const map = new Map<string, MatchItem[]>();
+    const map = new Map<string, { label: string; items: MatchItem[] }>();
     for (const m of filteredMatches) {
-      const arr = map.get(m.leagueCode) || [];
-      arr.push(m);
-      map.set(m.leagueCode, arr);
+      const key = getLocalDateKey(m.date);
+      const existing = map.get(key);
+      if (existing) {
+        existing.items.push(m);
+      } else {
+        map.set(key, { label: formatDateGroupHeader(m.date, lang), items: [m] });
+      }
     }
-    return Array.from(map.entries()).sort(
-      (a, b) => order.indexOf(a[0]) - order.indexOf(b[0])
-    );
-  }, [filteredMatches, selectedLeague]);
+    return Array.from(map.entries());
+  }, [filteredMatches, selectedLeague, lang]);
 
   const selectedMatch = useMemo(
     () => (selectedMatchId ? matches.find((m) => m.id === selectedMatchId) || null : null),
@@ -406,34 +446,29 @@ export default function App() {
             </div>
 
             {filteredMatches.length > 0 ? (
-              groupedByLeague ? (
-                groupedByLeague.map(([code, items]) => {
-                  const lg = getLeagueByCode(code);
-                  return (
-                    <div key={code} className="league-group-block">
-                      <button
-                        className="league-group-header"
-                        onClick={() => setSelectedLeague(code)}
-                      >
-                        <span>{lg?.countryCode}</span>
-                        <span>{lg?.shortName[lang] || code}</span>
-                        <ChevronRight size={16} />
-                      </button>
-                      <div className="match-grid">
-                        {items.map((match) => (
-                          <MatchCard
-                            key={match.id}
-                            match={match}
-                            lang={lang}
-                            homeRecord={teamRecords[match.home.id]}
-                            awayRecord={teamRecords[match.away.id]}
-                            onSelect={(m) => setSelectedMatchId(m.id)}
-                          />
-                        ))}
-                      </div>
+              groupedByDate ? (
+                groupedByDate.map(([dateKey, group]) => (
+                  <div key={dateKey} className="league-group-block">
+                    <div className="date-group-header">
+                      <CalendarDays size={15} color="#10b981" />
+                      <span>{group.label}</span>
+                      <span className="date-group-count">{group.items.length}</span>
                     </div>
-                  );
-                })
+                    <div className="match-grid">
+                      {group.items.map((match) => (
+                        <MatchCard
+                          key={match.id}
+                          match={match}
+                          lang={lang}
+                          showLeagueTag
+                          homeRecord={teamRecords[match.home.id]}
+                          awayRecord={teamRecords[match.away.id]}
+                          onSelect={(m) => setSelectedMatchId(m.id)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))
               ) : (
                 <div className="match-grid">
                   {filteredMatches.map((match) => (
