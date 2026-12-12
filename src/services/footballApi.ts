@@ -265,9 +265,21 @@ function extractNearbyMatchdayDates(calendar: any[], leagueCode: string, anchorI
   return [...past, ...future].map((x) => x.ymd);
 }
 
+export async function fetchLeagueScoreboardQuick(leagueCode: string): Promise<MatchItem[]> {
+  const res = await fetch(
+    `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/scoreboard`,
+    { cache: 'no-store' }
+  );
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (data.events || []).map((ev: any) => normalizeMatch(ev, leagueCode)).filter(Boolean) as MatchItem[];
+}
+
 export async function fetchLeagueMatchesLive(leagueCode: string): Promise<MatchItem[]> {
   const res = await fetch(
-    `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/scoreboard`
+    `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/scoreboard`,
+    { cache: 'no-store' }
   );
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const initial = await res.json();

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   CalendarDays,
@@ -21,8 +21,8 @@ import { LEAGUES } from './data/leagues';
 import { translateTeamName } from './i18n/teamNames';
 import { t } from './i18n/translations';
 import {
-  fetchLeagueMatchesLive,
   fetchLeagueNewsLive,
+  fetchLeagueScoreboardQuick,
   fetchLeagueStandingsLive,
   fetchLeagueTeamsLive,
   loadStaticSnapshots,
@@ -111,6 +111,8 @@ export default function App() {
   const [news, setNews] = useState<NewsArticle[]>([]);
 
   const [favorites, setFavorites] = useState<FavoriteTeam[]>(loadSavedFavorites);
+  const favoritesRef = useRef<FavoriteTeam[]>(favorites);
+  favoritesRef.current = favorites;
   const [showFavModal, setShowFavModal] = useState(false);
 
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
@@ -142,24 +144,49 @@ export default function App() {
     document.documentElement.lang = next;
   };
 
-  // Load static GitHub Actions snapshot on first paint for instant load
+  // Load static GitHub Actions snapshot on first paint, merging WITHOUT overwriting fresher live matches
   useEffect(() => {
     loadStaticSnapshots().then((snap) => {
-      if (snap.matches.length) setMatches(snap.matches);
-      if (Object.keys(snap.details).length) setMatchDetails(snap.details);
-      if (Object.keys(snap.standings).length) setStandings(snap.standings);
-      if (Object.keys(snap.teams).length) setTeams(snap.teams);
-      if (snap.news.length) setNews(snap.news);
+      if (snap.matches.length) {
+        setMatches((prev) => {
+          const map = new Map(snap.matches.map((m) => [m.id, m]));
+          for (const liveMatch of prev) map.set(liveMatch.id, liveMatch);
+          return Array.from(map.values()).sort(
+            (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+          );
+        });
+      }
+      if (Object.keys(snap.details).length) {
+        setMatchDetails((prev) => ({ ...snap.details, ...prev }));
+      }
+      if (Object.keys(snap.standings).length) {
+        setStandings((prev) => ({ ...snap.standings, ...prev }));
+      }
+      if (Object.keys(snap.teams).length) {
+        setTeams((prev) => ({ ...snap.teams, ...prev }));
+      }
+      if (snap.news.length) {
+        setNews((prev) => {
+          const seen = new Set<string>();
+          return [...prev, ...snap.news].filter((item) => {
+            const key = `${item.leagueCode}:${(item.url || item.title).toLowerCase()}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+        });
+      }
     });
   }, []);
 
-  // Direct real-time refresh function
+  // Fast, lightweight real-time refresh (1 quick scoreboard request per league so mobile updates in ~200ms)
   const refreshLive = useCallback(async () => {
     setIsRefreshing(true);
     try {
+      const currentFavs = favoritesRef.current;
       const favLeagues = Array.from(
         new Set([
-          ...favorites.map((f) => f.leagueCode),
+          ...currentFavs.map((f) => f.leagueCode),
           'uefa.champions',
           'uefa.europa',
         ])
@@ -177,7 +204,7 @@ export default function App() {
       const isSingleLeague = selectedLeague !== 'all' && selectedLeague !== 'favorites';
 
       const [matchResults, standingResults, teamResults, newsResults] = await Promise.all([
-        Promise.allSettled(targetLeagues.map((code) => fetchLeagueMatchesLive(code))),
+        Promise.allSettled(targetLeagues.map((code) => fetchLeagueScoreboardQuick(code))),
         isSingleLeague
           ? Promise.allSettled([fetchLeagueStandingsLive(selectedLeague)])
           : Promise.resolve([]),
@@ -210,10 +237,11 @@ export default function App() {
       }
 
       if (isSingleLeague && teamResults[0]?.status === 'fulfilled') {
-        setTeams((prev) => ({
-          ...prev,
-          [selectedLeague]: teamResults[0].status === 'fulfilled' ? teamResults[0].value : [],
-        }));
+        setTeams((prev) => {
+          const nextList = teamResults[0].status === 'fulfilled' ? teamResults[0].value : [];
+          if (!nextList.length) return prev;
+          return { ...prev, [selectedLeague]: nextList };
+        });
       }
 
       const freshNews: NewsArticle[] = [];
@@ -239,7 +267,7 @@ export default function App() {
     } finally {
       setIsRefreshing(false);
     }
-  }, [selectedLeague, favorites]);
+  }, [selectedLeague]);
 
   const hasLiveMatches = useMemo(
     () => matches.some((m) => m.status.state === 'in'),

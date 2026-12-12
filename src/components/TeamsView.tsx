@@ -63,34 +63,37 @@ export function TeamsView({
     return teams.find((tm) => tm.id === selectedTeamId) || teams[0];
   }, [teams, selectedTeamId]);
 
+  const activeTeamId = activeTeam?.id || '';
+  const activeTeamName = activeTeam?.name || '';
   const effectiveTeamLeague = activeTeam?.leagueCodeOverride || leagueCode;
-  const cacheKey = activeTeam ? `${effectiveTeamLeague}:${activeTeam.id}` : '';
+  const cacheKey = activeTeamId ? `${effectiveTeamLeague}:${activeTeamId}` : '';
   const squad = cacheKey ? rosterCache[cacheKey] : undefined;
 
   useEffect(() => {
-    if (!activeTeam) return;
-    if (rosterCache[cacheKey]) {
+    if (!activeTeamId || !cacheKey) return;
+    if (rosterCache[cacheKey] && rosterCache[cacheKey].length > 0) {
       batchEnrichPlayers(
         rosterCache[cacheKey].map((p) => p.name),
-        activeTeam.name
+        activeTeamName
       );
       return;
     }
 
     let mounted = true;
     setLoading(true);
-    fetchTeamRosterLive(effectiveTeamLeague, activeTeam.id)
+    fetchTeamRosterLive(effectiveTeamLeague, activeTeamId)
       .then((players) => {
         if (!mounted) return;
-        setRosterCache((prev) => ({ ...prev, [cacheKey]: players }));
-        batchEnrichPlayers(
-          players.map((p) => p.name),
-          activeTeam.name
-        );
+        if (players.length > 0) {
+          setRosterCache((prev) => ({ ...prev, [cacheKey]: players }));
+          batchEnrichPlayers(
+            players.map((p) => p.name),
+            activeTeamName
+          );
+        }
       })
       .catch(() => {
-        if (!mounted) return;
-        setRosterCache((prev) => ({ ...prev, [cacheKey]: [] }));
+        // Do not poison cache on transient mobile network error
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -99,7 +102,7 @@ export function TeamsView({
     return () => {
       mounted = false;
     };
-  }, [activeTeam, cacheKey, effectiveTeamLeague, rosterCache]);
+  }, [activeTeamId, activeTeamName, cacheKey, effectiveTeamLeague]);
 
   const grouped = useMemo(() => {
     const groups: Record<SquadGroupKey, Array<SquadPlayer & { effectivePos: string }>> = {
