@@ -6,7 +6,7 @@ export interface PlayerEnrichedMeta {
   checkedAt: number;
 }
 
-const CACHE_KEY = 'pitchpulse_player_meta_v3';
+const CACHE_KEY = 'pitchpulse_player_meta_v4';
 const CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days for hits
 const MISS_TTL_MS = 1000 * 60 * 5; // 5 minutes for misses
 
@@ -297,10 +297,61 @@ export async function batchEnrichPlayers(
     if (unresolvedForSearch.length > 0) {
       notifyAndSave();
     }
+
+    // 5. Fill remaining missing photos & refine generic positions via TheSportsDB cutout search
+    const stillMissingPhoto = uniqueNames.filter((n) => !getCachedPlayerMeta(n)?.photo);
+    if (stillMissingPhoto.length > 0) {
+      let tsdbUpdated = false;
+      for (const name of stillMissingPhoto.slice(0, 14)) {
+        const hit = await fetchSingleFromTheSportsDb(name);
+        if (hit) tsdbUpdated = true;
+      }
+      if (tsdbUpdated) notifyAndSave();
+    }
   } catch {
     // Ignore transient network errors
   } finally {
     inflightBatches.delete(batchSig);
+  }
+}
+
+async function fetchSingleFromTheSportsDb(name: string): Promise<boolean> {
+  try {
+    const query = encodeURIComponent(name.trim().replace(/\s+/g, '_'));
+    const res = await fetch(
+      `https://www.thesportsdb.com/api/v1/json/123/searchplayers.php?p=${query}`
+    );
+    if (!res.ok) return false;
+    const data = await res.json();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const players: any[] = data?.player || [];
+    if (!players.length) return false;
+
+    const normTarget = normalizePlayerKey(name);
+    const match =
+      players.find(
+        (p) =>
+          String(p.strSport || '').toLowerCase() === 'soccer' &&
+          normalizePlayerKey(p.strPlayer || '') === normTarget
+      ) ||
+      players.find((p) => String(p.strSport || '').toLowerCase() === 'soccer');
+
+    if (!match) return false;
+    const photo = match.strCutout || match.strThumb || match.strRender || undefined;
+    const bestPos = match.strPosition ? pickBestTacticalPosition([match.strPosition]) : undefined;
+    if (!photo && !bestPos) return false;
+
+    const prev = getCachedPlayerMeta(name);
+    const shouldUpgradePos =
+      bestPos && (!prev?.position || ['CB', 'CM', 'ST', 'DF', 'MF', 'FW'].includes(prev.position));
+
+    mergePlayerMeta(name, {
+      photo: photo || prev?.photo,
+      position: shouldUpgradePos ? bestPos : prev?.position,
+    });
+    return true;
+  } catch {
+    return false;
   }
 }
 
