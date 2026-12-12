@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11T14:49:48.852Z",
+  "updatedAt": "2026-12-12T07:11:00.923Z",
   "leagues": [
     "eng.1",
     "esp.1",
@@ -14,9 +14,9 @@
   ],
   "counts": {
     "matches": 145,
-    "matchDetails": 34,
+    "matchDetails": 35,
     "standingsLeagues": 10,
     "teams": 438,
-    "news": 75
+    "news": 76
   }
 }
