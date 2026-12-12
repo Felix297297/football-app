@@ -267,8 +267,7 @@ function extractNearbyMatchdayDates(calendar: any[], leagueCode: string, anchorI
 
 export async function fetchLeagueScoreboardQuick(leagueCode: string): Promise<MatchItem[]> {
   const res = await fetch(
-    `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/scoreboard`,
-    { cache: 'no-store' }
+    `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/scoreboard?_t=${Date.now()}`
   );
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
@@ -278,8 +277,7 @@ export async function fetchLeagueScoreboardQuick(leagueCode: string): Promise<Ma
 
 export async function fetchLeagueMatchesLive(leagueCode: string): Promise<MatchItem[]> {
   const res = await fetch(
-    `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/scoreboard`,
-    { cache: 'no-store' }
+    `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/scoreboard?_t=${Date.now()}`
   );
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const initial = await res.json();
@@ -347,7 +345,7 @@ export async function fetchLeagueTeamsLive(leagueCode: string): Promise<TeamInfo
 
 export async function fetchMatchDetailLive(leagueCode: string, matchId: string): Promise<MatchDetail> {
   const res = await fetch(
-    `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/summary?event=${matchId}`
+    `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/summary?event=${matchId}&_t=${Date.now()}`
   );
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
