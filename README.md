@@ -4,7 +4,7 @@
 
 # ⚽ PitchPulse 球壇脈搏
 
-**即時足球賽程比分・Apple Sports 風格陣式球場圖・積分榜・細分位置球員名單・足球新聞 PWA**
+**即時足球賽程比分・陣式球場圖・積分榜・細分位置球員名單・足球新聞 PWA**
 
 [![Live Demo](https://img.shields.io/badge/🌐_Live_App-立即開啟_PitchPulse-10b981?style=for-the-badge)](https://felix297297.github.io/football-app/)
 [![Deploy to GitHub Pages](https://img.shields.io/github/actions/workflow/status/Felix297297/football-app/deploy.yml?branch=main&style=for-the-badge&label=Pages_Deploy)](https://github.com/Felix297297/football-app/actions/workflows/deploy.yml)
