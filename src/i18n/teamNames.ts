@@ -113,6 +113,7 @@ const TEAM_DICTIONARY: Record<string, { hk: string; ja: string }> = {
   // Ligue 1
   'paris saint-germain': { hk: '巴黎聖日耳門', ja: 'パリ・サンジェルマン' },
   'psg': { hk: '巴黎聖日耳門', ja: 'パリ・サンジェルマン' },
+  'paris fc': { hk: '巴黎FC', ja: 'パリFC' },
   'marseille': { hk: '馬賽', ja: 'マルセイユ' },
   'olympique de marseille': { hk: '馬賽', ja: 'マルセイユ' },
   'as monaco': { hk: '摩納哥', ja: 'モナコ' },

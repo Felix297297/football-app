@@ -526,10 +526,11 @@ select {
 }
 
 .apple-wdl-record {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .apple-status-stack {
@@ -540,16 +541,80 @@ select {
 }
 
 .apple-kickoff-time {
-  font-size: 1.08rem;
+  font-size: 1.06rem;
   font-weight: 800;
   color: #ffffff;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .apple-ft-label {
   font-size: 0.84rem;
   font-weight: 700;
   color: var(--text-primary);
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .header-inner {
+    padding: 9px 12px;
+    gap: 8px;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  .brand-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 0.9rem;
+  }
+
+  .brand-title {
+    font-size: 0.98rem;
+  }
+
+  .main-content {
+    padding: 12px;
+  }
+
+  .apple-match-card {
+    padding: 12px;
+    border-radius: 15px;
+  }
+
+  .apple-match-row {
+    grid-template-columns: 74px 1fr 74px;
+    gap: 4px;
+  }
+
+  .apple-team-crest,
+  .apple-team-crest-fallback {
+    width: 38px;
+    height: 38px;
+  }
+
+  .apple-team-label {
+    font-size: 0.78rem;
+  }
+
+  .apple-center-col {
+    gap: 4px;
+  }
+
+  .apple-wdl-record {
+    font-size: 0.72rem;
+    letter-spacing: -0.02em;
+  }
+
+  .apple-kickoff-time {
+    font-size: 0.98rem;
+  }
+
+  .apple-big-score {
+    font-size: 1.7rem;
+  }
 }
 
 .apple-date-sub {
