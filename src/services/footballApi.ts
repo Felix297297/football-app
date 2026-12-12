@@ -222,23 +222,46 @@ export async function loadStaticSnapshots(): Promise<SnapshotBundle> {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function pickNearbyCalendarDates(calendar: any[], anchorIso: string | undefined, maxPast = 2, maxFuture = 4): string[] {
+function extractNearbyMatchdayDates(calendar: any[], leagueCode: string, anchorIso: string | undefined): string[] {
   if (!Array.isArray(calendar) || !calendar.length) return [];
   const anchorMs = anchorIso ? new Date(anchorIso).getTime() : Date.now();
   const unique = new Map<string, { ymd: string; ms: number }>();
 
-  for (const c of calendar) {
-    const iso = typeof c === 'string' ? c : c?.value || c?.startDate;
-    if (!iso) continue;
-    const ms = new Date(iso).getTime();
-    if (Number.isNaN(ms)) continue;
+  const addMs = (ms: number) => {
+    if (Number.isNaN(ms)) return;
     const ymd = formatDateYYYYMMDD(new Date(ms));
     unique.set(ymd, { ymd, ms });
+  };
+
+  for (const c of calendar) {
+    if (typeof c === 'string') {
+      addMs(new Date(c).getTime());
+    } else if (Array.isArray(c?.entries) && c.entries.length > 0) {
+      const isSummerTournament = leagueCode === 'fifa.world' || leagueCode === 'uefa.euro';
+      for (const entry of c.entries) {
+        const sMs = new Date(entry.startDate).getTime();
+        const eMs = new Date(entry.endDate).getTime();
+        if (Number.isNaN(sMs) || Number.isNaN(eMs)) continue;
+        const minMs = isSummerTournament ? Math.max(sMs, anchorMs - 25 * 86400_000) : Math.max(sMs, anchorMs - 28 * 86400_000);
+        const maxMs = isSummerTournament ? Math.min(eMs, anchorMs + 7 * 86400_000) : Math.min(eMs, anchorMs + 42 * 86400_000);
+        for (let t = minMs; t <= maxMs; t += 86400_000) {
+          const dow = new Date(t).getUTCDay();
+          if (!isSummerTournament && (leagueCode === 'uefa.champions' || leagueCode === 'uefa.europa')) {
+            if (dow !== 2 && dow !== 3 && dow !== 4) continue;
+          }
+          addMs(t);
+        }
+      }
+    } else if (c?.value && /^\d{4}-\d{2}-\d{2}/.test(String(c.value))) {
+      addMs(new Date(c.value).getTime());
+    } else if (c?.startDate) {
+      addMs(new Date(c.startDate).getTime());
+    }
   }
 
   const sorted = Array.from(unique.values()).sort((a, b) => a.ms - b.ms);
-  const past = sorted.filter((x) => x.ms < anchorMs - 43200_000).slice(-maxPast);
-  const future = sorted.filter((x) => x.ms >= anchorMs - 43200_000).slice(0, maxFuture);
+  const past = sorted.filter((x) => x.ms < anchorMs - 43200_000).slice(-10);
+  const future = sorted.filter((x) => x.ms >= anchorMs - 43200_000).slice(0, 8);
   return [...past, ...future].map((x) => x.ymd);
 }
 
@@ -255,7 +278,7 @@ export async function fetchLeagueMatchesLive(leagueCode: string): Promise<MatchI
 
   const anchor = initial.day?.date || initial.events?.[0]?.date;
   const calendar = initial.leagues?.[0]?.calendar || [];
-  const ymds = pickNearbyCalendarDates(calendar, anchor, 2, 4);
+  const ymds = extractNearbyMatchdayDates(calendar, leagueCode, anchor);
 
   if (ymds.length) {
     const results = await Promise.allSettled(

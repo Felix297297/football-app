@@ -1,8 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
-import { translatePlayerName } from '../i18n/playerNames';
+import { getKnownPlayerPosition, translatePlayerName } from '../i18n/playerNames';
 import { translateTeamName } from '../i18n/teamNames';
 import { normalizePositionCode, t, translatePosition } from '../i18n/translations';
+import {
+  batchEnrichPlayers,
+  getCachedPlayerMeta,
+  subscribePlayerMeta,
+} from '../services/playerEnrichment';
 import type { Lang, LineupPlayer, MatchItem, TeamLineup } from '../types/football';
 import { PlayerAvatar } from './PlayerAvatar';
 
@@ -83,7 +88,17 @@ function buildFormationRows(starters: LineupPlayer[], formation: string): Lineup
 
 export function TacticalPitch({ match, rosters, lang }: TacticalPitchProps) {
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [, setMetaTick] = useState(0);
   const activeRoster = rosters[selectedIdx] || rosters[0];
+
+  useEffect(() => {
+    const unsub = subscribePlayerMeta(() => setMetaTick((v) => v + 1));
+    for (const r of rosters) {
+      const names = [...r.starters, ...r.substitutes].map((p) => p.name);
+      batchEnrichPlayers(names, r.teamName);
+    }
+    return unsub;
+  }, [rosters]);
 
   const isHome = selectedIdx === 0;
   const activeLogo = isHome ? match.home.logo : match.away.logo;
@@ -161,8 +176,14 @@ export function TacticalPitch({ match, rosters, lang }: TacticalPitchProps) {
             <div key={rowIdx} className="pitch-player-row">
               {row.map((player) => {
                 const displayName = translatePlayerName(player.name, lang);
-                const posLabel = translatePosition(player.position, lang);
-                const isGk = normalizePositionCode(player.position) === 'GK';
+                const finePos =
+                  player.position && !['D', 'M', 'F'].includes(player.position.toUpperCase())
+                    ? player.position
+                    : getKnownPlayerPosition(player.name) ||
+                      getCachedPlayerMeta(player.name)?.position ||
+                      player.position;
+                const posLabel = translatePosition(finePos, lang);
+                const isGk = normalizePositionCode(finePos) === 'GK';
                 return (
                   <div key={player.id || player.name} className="pitch-player-node">
                     <div className="pitch-avatar-wrap">
@@ -212,6 +233,10 @@ export function TacticalPitch({ match, rosters, lang }: TacticalPitchProps) {
         <div className="pitch-bench-grid">
           {activeRoster.substitutes.map((p) => {
             const displayName = translatePlayerName(p.name, lang);
+            const subPos =
+              getKnownPlayerPosition(p.name) ||
+              getCachedPlayerMeta(p.name)?.position ||
+              p.position;
             return (
               <div key={p.id || p.name} className="pitch-bench-item">
                 <PlayerAvatar
@@ -229,7 +254,7 @@ export function TacticalPitch({ match, rosters, lang }: TacticalPitchProps) {
                     {displayName}
                   </div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <span>{translatePosition(p.position, lang)}</span>
+                    <span>{translatePosition(subPos, lang)}</span>
                     {p.subbedIn && (
                       <span style={{ color: '#34d399', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
                         <ArrowUpRight size={12} /> {t(lang, 'subIn')}

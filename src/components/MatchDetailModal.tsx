@@ -5,19 +5,47 @@ import { translateTeamName } from '../i18n/teamNames';
 import { t } from '../i18n/translations';
 import { fetchMatchDetailLive } from '../services/footballApi';
 import type { Lang, MatchDetail, MatchItem } from '../types/football';
+import { localizeMatchStatusDetail } from './MatchCard';
 import { TacticalPitch } from './TacticalPitch';
 
 interface MatchDetailModalProps {
   match: MatchItem;
   cachedDetail?: MatchDetail;
+  homeRecord?: string;
+  awayRecord?: string;
   lang: Lang;
   onClose: () => void;
   onDetailLoaded: (matchId: string, detail: MatchDetail) => void;
 }
 
+function parseStatNumber(raw: string | undefined): number {
+  if (!raw) return 0;
+  const cleaned = String(raw).replace(/%/g, '').trim();
+  const num = parseFloat(cleaned);
+  return Number.isFinite(num) ? num : 0;
+}
+
+function formatStatDisplay(raw: string | undefined, statName: string): string {
+  if (!raw) return '0';
+  const num = parseFloat(raw);
+  // ESPN sometimes sends decimal ratios like "0.5" for shotPct / passPct
+  if (
+    /pct|accuracy|%/i.test(statName) &&
+    !raw.includes('%') &&
+    Number.isFinite(num) &&
+    num > 0 &&
+    num <= 1
+  ) {
+    return `${Math.round(num * 100)}%`;
+  }
+  return raw;
+}
+
 export function MatchDetailModal({
   match,
   cachedDetail,
+  homeRecord,
+  awayRecord,
   lang,
   onClose,
   onDetailLoaded,
@@ -61,6 +89,7 @@ export function MatchDetailModal({
   const homeName = translateTeamName(match.home.name, lang);
   const awayName = translateTeamName(match.away.name, lang);
   const isLive = match.status.state === 'in';
+  const isPre = match.status.state === 'pre';
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -82,44 +111,52 @@ export function MatchDetailModal({
         </div>
 
         <div className="modal-body">
-          {/* Scoreboard banner */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr auto 1fr',
-              alignItems: 'center',
-              gap: 12,
-              background: 'var(--bg-card)',
-              padding: 16,
-              borderRadius: 14,
-              border: '1px solid var(--border-subtle)',
-              marginBottom: 16,
-            }}
-          >
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center' }}>
-              {match.home.logo && <img src={match.home.logo} alt={homeName} width={44} height={44} style={{ objectFit: 'contain' }} />}
-              <strong style={{ fontSize: '0.95rem' }}>{homeName}</strong>
+          {/* Apple Sports style Scoreboard Header */}
+          <div className="apple-modal-hero">
+            <div className="apple-modal-team">
+              {!isPre && (
+                <div className="apple-modal-bigscore">{match.home.score ?? 0}</div>
+              )}
+              {match.home.logo && (
+                <img src={match.home.logo} alt={homeName} width={46} height={46} style={{ objectFit: 'contain' }} />
+              )}
+              <strong style={{ fontSize: '0.96rem' }}>{homeName}</strong>
+              {homeRecord && <span className="apple-wdl-sub">{homeRecord}</span>}
             </div>
 
             <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: '1.8rem', fontWeight: 900, letterSpacing: '0.04em' }}>
-                {match.status.state === 'pre'
-                  ? 'VS'
-                  : `${match.home.score ?? 0} - ${match.away.score ?? 0}`}
-              </div>
-              <div style={{ fontSize: '0.76rem', color: isLive ? '#fca5a5' : 'var(--accent)', marginTop: 4, fontWeight: 700 }}>
-                {match.status.clock || match.status.detail || t(lang, 'scheduledBadge')}
+              {isPre ? (
+                <div style={{ fontSize: '1.6rem', fontWeight: 900, letterSpacing: '0.04em' }}>VS</div>
+              ) : null}
+              <div
+                style={{
+                  fontSize: '0.84rem',
+                  color: isLive ? '#fca5a5' : 'var(--text-primary)',
+                  fontWeight: 700,
+                }}
+              >
+                {localizeMatchStatusDetail(
+                  match.status.clock || match.status.detail,
+                  match.status.state,
+                  lang
+                ) || t(lang, 'scheduledBadge')}
               </div>
               {match.venue && (
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 6 }}>
                   {match.venue}
                 </div>
               )}
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center' }}>
-              {match.away.logo && <img src={match.away.logo} alt={awayName} width={44} height={44} style={{ objectFit: 'contain' }} />}
-              <strong style={{ fontSize: '0.95rem' }}>{awayName}</strong>
+            <div className="apple-modal-team">
+              {!isPre && (
+                <div className="apple-modal-bigscore">{match.away.score ?? 0}</div>
+              )}
+              {match.away.logo && (
+                <img src={match.away.logo} alt={awayName} width={46} height={46} style={{ objectFit: 'contain' }} />
+              )}
+              <strong style={{ fontSize: '0.96rem' }}>{awayName}</strong>
+              {awayRecord && <span className="apple-wdl-sub">{awayRecord}</span>}
             </div>
           </div>
 
@@ -189,28 +226,46 @@ export function MatchDetailModal({
               <div className="empty-state">{t(lang, 'noEvents')}</div>
             )
           ) : detail?.teamStats?.length === 2 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="apple-stats-card">
+              <div className="apple-stats-title">{t(lang, 'tabStats')}</div>
               {detail.teamStats[0].statistics.slice(0, 14).map((stat, idx) => {
                 const awayStat = detail.teamStats[1].statistics[idx];
+                const homeRaw = formatStatDisplay(stat.value, stat.name || stat.label);
+                const awayRaw = formatStatDisplay(awayStat?.value, stat.name || stat.label);
+
+                const hNum = Math.abs(parseStatNumber(homeRaw));
+                const aNum = Math.abs(parseStatNumber(awayRaw));
+                const total = hNum + aNum;
+                const hPct = total > 0 ? Math.max(6, Math.round((hNum / total) * 100)) : 50;
+                const aPct = total > 0 ? Math.max(6, 100 - hPct) : 50;
+
+                const homeLeads = hNum >= aNum && total > 0;
+                const awayLeads = aNum >= hNum && total > 0;
+
                 return (
-                  <div
-                    key={stat.name || idx}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '64px 1fr 64px',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: '8px 12px',
-                      background: 'var(--bg-card)',
-                      borderRadius: 10,
-                      fontSize: '0.85rem',
-                    }}
-                  >
-                    <strong style={{ color: '#34d399' }}>{stat.value}</strong>
-                    <span style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
-                      {translateStatLabel(stat.label, stat.name, lang)}
-                    </span>
-                    <strong style={{ textAlign: 'right', color: '#60a5fa' }}>{awayStat?.value ?? '-'}</strong>
+                  <div key={stat.name || idx} className="apple-stat-row">
+                    <div className="apple-stat-top">
+                      <span className={`apple-stat-val ${homeLeads ? 'lead' : ''}`}>
+                        {homeRaw}
+                      </span>
+                      <span className="apple-stat-label">
+                        {translateStatLabel(stat.label, stat.name, lang)}
+                      </span>
+                      <span className={`apple-stat-val ${awayLeads ? 'lead' : ''}`}>
+                        {awayRaw}
+                      </span>
+                    </div>
+
+                    <div className="apple-stat-bars">
+                      <div
+                        className={`apple-stat-bar left ${homeLeads ? 'lead-home' : 'trail'}`}
+                        style={{ width: `${hPct}%` }}
+                      />
+                      <div
+                        className={`apple-stat-bar right ${awayLeads ? 'lead-away' : 'trail'}`}
+                        style={{ width: `${aPct}%` }}
+                      />
+                    </div>
                   </div>
                 );
               })}

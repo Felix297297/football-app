@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pitchpulse-v3';
+const CACHE_NAME = 'pitchpulse-v4';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

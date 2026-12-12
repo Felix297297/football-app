@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   CalendarDays,
+  ChevronRight,
   Newspaper,
   RefreshCw,
   Search,
@@ -14,7 +15,7 @@ import { NewsView } from './components/NewsView';
 import { RulesView } from './components/RulesView';
 import { StandingsView } from './components/StandingsView';
 import { TeamsView } from './components/TeamsView';
-import { LEAGUES } from './data/leagues';
+import { getLeagueByCode, LEAGUES } from './data/leagues';
 import { translateTeamName } from './i18n/teamNames';
 import { t } from './i18n/translations';
 import {
@@ -46,7 +47,7 @@ export default function App() {
   const [lang, setLang] = useState<Lang>(loadSavedLang);
   const [activeTab, setActiveTab] = useState<NavTab>('matches');
   const [selectedLeague, setSelectedLeague] = useState<string>('eng.1');
-  const [matchFilter, setMatchFilter] = useState<'all' | 'live' | 'upcoming' | 'finished'>('all');
+  const [matchFilter, setMatchFilter] = useState<'live' | 'upcoming' | 'finished'>('upcoming');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [matches, setMatches] = useState<MatchItem[]>([]);
@@ -82,7 +83,7 @@ export default function App() {
     try {
       const targetLeagues =
         selectedLeague === 'all'
-          ? ['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1', 'uefa.champions']
+          ? ['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1', 'uefa.champions', 'uefa.europa']
           : [selectedLeague];
 
       const [matchResults, standingResults, teamResults, newsResults] = await Promise.all([
@@ -162,18 +163,26 @@ export default function App() {
     return () => clearInterval(timer);
   }, [refreshLive, hasLiveMatches]);
 
-  const selectedMatch = useMemo(
-    () => (selectedMatchId ? matches.find((m) => m.id === selectedMatchId) || null : null),
-    [matches, selectedMatchId]
-  );
+  // Build W-D-L record lookup (e.g. "7-4-3") from standings for Apple Sports cards
+  const teamRecords = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const groups of Object.values(standings)) {
+      for (const g of groups || []) {
+        for (const row of g.rows || []) {
+          if (row.teamId && !map[row.teamId]) {
+            map[row.teamId] = `${row.won}-${row.drawn}-${row.lost}`;
+          }
+        }
+      }
+    }
+    return map;
+  }, [standings]);
 
-  const filteredMatches = useMemo(() => {
+  // League-scoped match counts per status
+  const leagueMatches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return matches.filter((m) => {
       if (selectedLeague !== 'all' && m.leagueCode !== selectedLeague) return false;
-      if (matchFilter === 'live' && m.status.state !== 'in') return false;
-      if (matchFilter === 'upcoming' && m.status.state !== 'pre') return false;
-      if (matchFilter === 'finished' && m.status.state !== 'post') return false;
       if (q) {
         const hay = [
           m.home.name,
@@ -188,7 +197,64 @@ export default function App() {
       }
       return true;
     });
-  }, [matches, selectedLeague, matchFilter, searchQuery, lang]);
+  }, [matches, selectedLeague, searchQuery, lang]);
+
+  const matchCounts = useMemo(() => {
+    let live = 0;
+    let upcoming = 0;
+    let finished = 0;
+    for (const m of leagueMatches) {
+      if (m.status.state === 'in') live++;
+      else if (m.status.state === 'post' || m.status.completed) finished++;
+      else upcoming++;
+    }
+    return { live, upcoming, finished };
+  }, [leagueMatches]);
+
+  // Auto-switch matchFilter when switching to a league so users don't land on an empty tab
+  useEffect(() => {
+    if (!leagueMatches.length) return;
+    if (matchFilter === 'live' && matchCounts.live === 0) {
+      setMatchFilter(matchCounts.upcoming > 0 ? 'upcoming' : 'finished');
+    } else if (matchFilter === 'upcoming' && matchCounts.upcoming === 0) {
+      setMatchFilter(matchCounts.live > 0 ? 'live' : 'finished');
+    } else if (matchFilter === 'finished' && matchCounts.finished === 0) {
+      setMatchFilter(matchCounts.live > 0 ? 'live' : 'upcoming');
+    }
+  }, [selectedLeague, leagueMatches.length]);
+
+  const filteredMatches = useMemo(() => {
+    const subset = leagueMatches.filter((m) => {
+      if (matchFilter === 'live') return m.status.state === 'in';
+      if (matchFilter === 'finished') return m.status.state === 'post' || m.status.completed;
+      return m.status.state === 'pre' && !m.status.completed;
+    });
+
+    // Finished matches: newest first; Upcoming/Live matches: chronological
+    if (matchFilter === 'finished') {
+      return [...subset].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    }
+    return [...subset].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  }, [leagueMatches, matchFilter]);
+
+  const groupedByLeague = useMemo(() => {
+    if (selectedLeague !== 'all') return null;
+    const order = LEAGUES.map((l) => l.code);
+    const map = new Map<string, MatchItem[]>();
+    for (const m of filteredMatches) {
+      const arr = map.get(m.leagueCode) || [];
+      arr.push(m);
+      map.set(m.leagueCode, arr);
+    }
+    return Array.from(map.entries()).sort(
+      (a, b) => order.indexOf(a[0]) - order.indexOf(b[0])
+    );
+  }, [filteredMatches, selectedLeague]);
+
+  const selectedMatch = useMemo(
+    () => (selectedMatchId ? matches.find((m) => m.id === selectedMatchId) || null : null),
+    [matches, selectedMatchId]
+  );
 
   const filteredNews = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -313,37 +379,75 @@ export default function App() {
         {activeTab === 'matches' && (
           <section>
             <div className="filter-row">
-              {(['all', 'live', 'upcoming', 'finished'] as const).map((f) => (
-                <button
-                  key={f}
-                  className={`filter-chip ${matchFilter === f ? 'active' : ''}`}
-                  onClick={() => setMatchFilter(f)}
-                >
-                  {t(
-                    lang,
-                    f === 'all'
-                      ? 'filterAll'
-                      : f === 'live'
-                        ? 'filterLive'
-                        : f === 'upcoming'
-                          ? 'filterUpcoming'
-                          : 'filterFinished'
-                  )}
-                </button>
-              ))}
+              {(['live', 'upcoming', 'finished'] as const).map((f) => {
+                const count = matchCounts[f];
+                const labelKey =
+                  f === 'live'
+                    ? 'filterLive'
+                    : f === 'upcoming'
+                      ? 'filterUpcoming'
+                      : 'filterFinished';
+                return (
+                  <button
+                    key={f}
+                    className={`filter-chip ${matchFilter === f ? 'active' : ''}`}
+                    onClick={() => setMatchFilter(f)}
+                  >
+                    {f === 'live' && count > 0 && (
+                      <span
+                        className="dot-red"
+                        style={{ display: 'inline-block', marginRight: 6, verticalAlign: 'middle' }}
+                      />
+                    )}
+                    {t(lang, labelKey)} ({count})
+                  </button>
+                );
+              })}
             </div>
 
             {filteredMatches.length > 0 ? (
-              <div className="match-grid">
-                {filteredMatches.map((match) => (
-                  <MatchCard
-                    key={match.id}
-                    match={match}
-                    lang={lang}
-                    onSelect={(m) => setSelectedMatchId(m.id)}
-                  />
-                ))}
-              </div>
+              groupedByLeague ? (
+                groupedByLeague.map(([code, items]) => {
+                  const lg = getLeagueByCode(code);
+                  return (
+                    <div key={code} className="league-group-block">
+                      <button
+                        className="league-group-header"
+                        onClick={() => setSelectedLeague(code)}
+                      >
+                        <span>{lg?.countryCode}</span>
+                        <span>{lg?.shortName[lang] || code}</span>
+                        <ChevronRight size={16} />
+                      </button>
+                      <div className="match-grid">
+                        {items.map((match) => (
+                          <MatchCard
+                            key={match.id}
+                            match={match}
+                            lang={lang}
+                            homeRecord={teamRecords[match.home.id]}
+                            awayRecord={teamRecords[match.away.id]}
+                            onSelect={(m) => setSelectedMatchId(m.id)}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="match-grid">
+                  {filteredMatches.map((match) => (
+                    <MatchCard
+                      key={match.id}
+                      match={match}
+                      lang={lang}
+                      homeRecord={teamRecords[match.home.id]}
+                      awayRecord={teamRecords[match.away.id]}
+                      onSelect={(m) => setSelectedMatchId(m.id)}
+                    />
+                  ))}
+                </div>
+              )
             ) : (
               <div className="empty-state">{t(lang, 'noMatches')}</div>
             )}
@@ -395,6 +499,8 @@ export default function App() {
         <MatchDetailModal
           match={selectedMatch}
           cachedDetail={matchDetails[selectedMatch.id]}
+          homeRecord={teamRecords[selectedMatch.home.id]}
+          awayRecord={teamRecords[selectedMatch.away.id]}
           lang={lang}
           onClose={() => setSelectedMatchId(null)}
           onDetailLoaded={(id, detail) =>

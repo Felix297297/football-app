@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { enrichPlayer, getCachedPlayerMeta } from '../services/playerEnrichment';
+import {
+  enrichPlayer,
+  getCachedPlayerMeta,
+  subscribePlayerMeta,
+} from '../services/playerEnrichment';
 
 interface PlayerAvatarProps {
   id?: string;
@@ -11,7 +15,6 @@ interface PlayerAvatarProps {
   accentColor?: string;
   circleBg?: string;
   hideJerseyBadge?: boolean;
-  onPositionFound?: (pos: string) => void;
 }
 
 export function PlayerAvatar({
@@ -24,51 +27,49 @@ export function PlayerAvatar({
   accentColor = '#34d399',
   circleBg,
   hideJerseyBadge = false,
-  onPositionFound,
 }: PlayerAvatarProps) {
-  const cached = getCachedPlayerMeta(englishName);
-  const [resolvedPhoto, setResolvedPhoto] = useState<string | undefined>(
-    headshot || cached?.photo
+  const [enrichedPhoto, setEnrichedPhoto] = useState<string | undefined>(
+    () => headshot || getCachedPlayerMeta(englishName)?.photo
   );
-  const [failed, setFailed] = useState(false);
+  const [enrichedFailed, setEnrichedFailed] = useState(false);
+  const [espnFailed, setEspnFailed] = useState(false);
 
   useEffect(() => {
-    setFailed(false);
-    const localCached = getCachedPlayerMeta(englishName);
-    if (headshot) {
-      setResolvedPhoto(headshot);
-      if (localCached?.position && onPositionFound) {
-        onPositionFound(localCached.position);
-      }
-      return;
-    }
-    if (localCached?.photo) {
-      setResolvedPhoto(localCached.photo);
-      if (localCached.position && onPositionFound) {
-        onPositionFound(localCached.position);
-      }
-      return;
+    setEnrichedFailed(false);
+    setEspnFailed(false);
+
+    const syncFromCache = () => {
+      const latest = headshot || getCachedPlayerMeta(englishName)?.photo;
+      setEnrichedPhoto((prev) => {
+        if (latest && latest !== prev) {
+          setEnrichedFailed(false);
+          return latest;
+        }
+        return prev;
+      });
+    };
+
+    syncFromCache();
+    const unsub = subscribePlayerMeta(syncFromCache);
+
+    if (!headshot && !getCachedPlayerMeta(englishName)?.photo) {
+      enrichPlayer(englishName).catch(() => {});
     }
 
-    let mounted = true;
-    enrichPlayer(englishName).then((meta) => {
-      if (!mounted) return;
-      if (meta.photo) setResolvedPhoto(meta.photo);
-      if (meta.position && onPositionFound) onPositionFound(meta.position);
-    });
     return () => {
-      mounted = false;
+      unsub();
     };
   }, [englishName, headshot]);
 
-  const fallbackEspn =
-    !resolvedPhoto && id && /^\d+$/.test(id)
+  const primarySrc = !enrichedFailed ? enrichedPhoto : undefined;
+  const espnFallbackSrc =
+    !primarySrc && !espnFailed && id && /^\d+$/.test(id)
       ? `https://a.espncdn.com/i/headshots/soccer/players/full/${id}.png`
       : undefined;
 
-  const src = resolvedPhoto || fallbackEspn;
+  const activeSrc = primarySrc || espnFallbackSrc;
 
-  if (!src || failed) {
+  if (!activeSrc) {
     return (
       <div
         className="jersey-badge"
@@ -103,14 +104,15 @@ export function PlayerAvatar({
         }}
       >
         <img
-          src={src}
+          key={activeSrc}
+          src={activeSrc}
           alt={displayName}
           loading="lazy"
           onError={() => {
-            if (resolvedPhoto && src === resolvedPhoto) {
-              setResolvedPhoto(undefined);
+            if (activeSrc === primarySrc) {
+              setEnrichedFailed(true);
             } else {
-              setFailed(true);
+              setEspnFailed(true);
             }
           }}
           style={{

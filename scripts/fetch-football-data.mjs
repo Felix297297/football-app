@@ -27,25 +27,52 @@ function formatDateYYYYMMDD(date) {
   return `${y}${m}${d}`;
 }
 
-function pickNearbyCalendarDates(calendar, anchorIso, maxPast = 2, maxFuture = 4) {
+function extractAllMatchdayDates(calendar, leagueCode, anchorIso) {
   if (!Array.isArray(calendar) || !calendar.length) return [];
   const anchorMs = anchorIso ? new Date(anchorIso).getTime() : Date.now();
-  const parsed = calendar
-    .map((c) => {
-      const iso = typeof c === 'string' ? c : c?.value || c?.startDate;
-      if (!iso) return null;
-      const ms = new Date(iso).getTime();
-      if (Number.isNaN(ms)) return null;
-      return { ymd: formatDateYYYYMMDD(new Date(ms)), ms };
-    })
-    .filter(Boolean);
-
   const unique = new Map();
-  for (const item of parsed) unique.set(item.ymd, item);
-  const sorted = Array.from(unique.values()).sort((a, b) => a.ms - b.ms);
 
-  const past = sorted.filter((x) => x.ms < anchorMs - 43200_000).slice(-maxPast);
-  const future = sorted.filter((x) => x.ms >= anchorMs - 43200_000).slice(0, maxFuture);
+  const addMs = (ms) => {
+    if (Number.isNaN(ms)) return;
+    const ymd = formatDateYYYYMMDD(new Date(ms));
+    unique.set(ymd, { ymd, ms });
+  };
+
+  for (const c of calendar) {
+    if (typeof c === 'string') {
+      addMs(new Date(c).getTime());
+    } else if (Array.isArray(c?.entries) && c.entries.length > 0) {
+      // Nested tournament stages (World Cup, Euro, UCL, UEL)
+      for (const entry of c.entries) {
+        const sMs = new Date(entry.startDate).getTime();
+        const eMs = new Date(entry.endDate).getTime();
+        if (Number.isNaN(sMs) || Number.isNaN(eMs)) continue;
+        // Clamp huge season spans to [-42 days, +52 days] around anchor for club cups, or full tournament for World Cup/Euro
+        const isSummerTournament = leagueCode === 'fifa.world' || leagueCode === 'uefa.euro';
+        const minMs = isSummerTournament ? sMs : Math.max(sMs, anchorMs - 42 * 86400_000);
+        const maxMs = isSummerTournament ? Math.min(eMs, anchorMs + 7 * 86400_000) : Math.min(eMs, anchorMs + 52 * 86400_000);
+        for (let t = minMs; t <= maxMs; t += 86400_000) {
+          const dow = new Date(t).getUTCDay(); // 0=Sun..6=Sat
+          // UCL/UEL play Tue(2), Wed(3), Thu(4)
+          if (!isSummerTournament && (leagueCode === 'uefa.champions' || leagueCode === 'uefa.europa')) {
+            if (dow !== 2 && dow !== 3 && dow !== 4) continue;
+          }
+          addMs(t);
+        }
+      }
+    } else if (c?.value && /^\d{4}-\d{2}-\d{2}/.test(String(c.value))) {
+      addMs(new Date(c.value).getTime());
+    } else if (c?.startDate) {
+      addMs(new Date(c.startDate).getTime());
+    }
+  }
+
+  const sorted = Array.from(unique.values()).sort((a, b) => a.ms - b.ms);
+  if (leagueCode === 'fifa.world' || leagueCode === 'uefa.euro') {
+    return sorted.map((x) => x.ymd);
+  }
+  const past = sorted.filter((x) => x.ms < anchorMs - 43200_000).slice(-12);
+  const future = sorted.filter((x) => x.ms >= anchorMs - 43200_000).slice(0, 10);
   return [...past, ...future].map((x) => x.ymd);
 }
 
@@ -55,14 +82,16 @@ async function fetchLeagueScoreboardWindow(leagueCode) {
   );
   const anchor = initial.day?.date || initial.events?.[0]?.date;
   const calendar = initial.leagues?.[0]?.calendar || [];
-  const ymds = pickNearbyCalendarDates(calendar, anchor, 2, 4);
+  const ymds = extractAllMatchdayDates(calendar, leagueCode, anchor);
 
   const eventMap = new Map();
   for (const ev of initial.events || []) eventMap.set(String(ev.id), ev);
 
-  if (ymds.length) {
+  // Fetch in clean batches of 12 concurrent requests
+  for (let i = 0; i < ymds.length; i += 12) {
+    const slice = ymds.slice(i, i + 12);
     const results = await Promise.allSettled(
-      ymds.map((ymd) =>
+      slice.map((ymd) =>
         fetchJson(
           `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/scoreboard?dates=${ymd}`
         )
