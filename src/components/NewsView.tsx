@@ -36,11 +36,12 @@ export function NewsView({ articles, lang }: NewsViewProps) {
 
   return (
     <div className="news-grid">
-      {articles.map((article) => {
+      {articles.map((article, idx) => {
         const league = getLeagueByCode(article.leagueCode);
+        const uniqueKey = `${article.leagueCode}-${article.url || article.id}-${idx}`;
         return (
           <a
-            key={article.id}
+            key={uniqueKey}
             href={article.url || '#'}
             target="_blank"
             rel="noopener noreferrer"

@@ -21,24 +21,6 @@ function formatKickoffTime(iso: string): string {
   }
 }
 
-function formatShortDate(iso: string, lang: Lang): string {
-  try {
-    const d = new Date(iso);
-    const now = new Date();
-    const sameDay =
-      d.getFullYear() === now.getFullYear() &&
-      d.getMonth() === now.getMonth() &&
-      d.getDate() === now.getDate();
-    if (sameDay) {
-      return lang === 'zh-HK' ? '今日' : lang === 'ja' ? '今日' : 'Today';
-    }
-    const locale = lang === 'zh-HK' ? 'zh-HK' : lang === 'ja' ? 'ja-JP' : 'en-GB';
-    return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(d);
-  } catch {
-    return '';
-  }
-}
-
 export function localizeMatchStatusDetail(detail: string, state: string, lang: Lang): string {
   const raw = (detail || '').trim();
   const upper = raw.toUpperCase();
@@ -139,7 +121,6 @@ export function MatchCard({
                     {localizeMatchStatusDetail(match.status.detail, 'post', lang)}
                   </span>
                 )}
-                <span className="apple-date-sub">{formatShortDate(match.date, lang)}</span>
               </div>
 
               <span className={`apple-big-score ${awayDimmed ? 'dimmed' : ''}`}>
@@ -156,7 +137,6 @@ export function MatchCard({
                     ? localizeMatchStatusDetail(match.status.detail, 'pre', lang)
                     : formatKickoffTime(match.date)}
                 </span>
-                <span className="apple-date-sub">{formatShortDate(match.date, lang)}</span>
               </div>
 
               <span className="apple-wdl-record">{awayRecord || ''}</span>

@@ -90,6 +90,12 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     subIn: '入替',
     subOut: '退下火線',
     venue: '球場',
+    favTeams: '喜愛的球隊',
+    manageFavs: '管理喜愛球隊',
+    pickFavTitle: '揀選喜愛的球隊',
+    addFavPrompt: '揀幾隊你捧嘅波，即可一鍵睇晒佢哋跨聯賽（聯賽 + 歐聯 + 國際賽）嘅賽程、積分榜、陣容同新聞！',
+    searchTeamsPlaceholder: '搜尋球隊（例如：阿仙奴、皇家馬德里、日本...）',
+    done: '完成',
   },
   en: {
     appName: 'PitchPulse',
@@ -180,6 +186,12 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     subIn: 'Sub In',
     subOut: 'Sub Out',
     venue: 'Venue',
+    favTeams: 'Favorites',
+    manageFavs: 'Edit Favorites',
+    pickFavTitle: 'Choose Favorite Teams',
+    addFavPrompt: 'Pick your favorite clubs or national teams to track all their fixtures (League + UCL + International), tables, squads & news in one place!',
+    searchTeamsPlaceholder: 'Search teams (e.g. Arsenal, Real Madrid, Japan...)',
+    done: 'Done',
   },
   ja: {
     appName: 'PitchPulse',
@@ -270,6 +282,12 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     subIn: '途中出場',
     subOut: '途中交代',
     venue: 'スタジアム',
+    favTeams: 'お気に入り',
+    manageFavs: 'お気に入り編集',
+    pickFavTitle: 'お気に入りチームを選択',
+    addFavPrompt: 'お気に入りのクラブや代表チームを選ぶと、リーグ戦・CL・国際試合の日程、順位表、メンバー、ニュースをまとめてチェックできます！',
+    searchTeamsPlaceholder: 'チームを検索（例：アーセナル、レアル、日本...）',
+    done: '完了',
   },
 };
 

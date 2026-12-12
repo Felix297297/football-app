@@ -306,8 +306,8 @@ function normalizeTeams(teamsJson) {
 
 function normalizeEspnNews(newsJson, leagueCode) {
   const articles = newsJson.articles || [];
-  return articles.slice(0, 10).map((a) => ({
-    id: `espn-${a.dataSourceIdentifier || a.id || Math.random().toString(36).slice(2)}`,
+  return articles.slice(0, 12).map((a, idx) => ({
+    id: `espn-${leagueCode}-${a.dataSourceIdentifier || a.id || idx}`,
     title: a.headline || '',
     summary: a.description || '',
     url: a.links?.web?.href || '',
@@ -322,6 +322,7 @@ function parseBbcRss(xml) {
   const items = [];
   const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
   let match;
+  let idx = 0;
   while ((match = itemRegex.exec(xml)) !== null) {
     const block = match[1];
     const getTag = (tag) => {
@@ -341,8 +342,9 @@ function parseBbcRss(xml) {
     const title = getTag('title');
     const link = getTag('link');
     if (!title || !link) continue;
+    const slug = link.split('?')[0].slice(-24).replace(/[^a-zA-Z0-9]/g, '');
     items.push({
-      id: `bbc-${Buffer.from(link).toString('base64').slice(0, 16)}`,
+      id: `bbc-${idx++}-${slug}`,
       title,
       summary: getTag('description'),
       url: link,
@@ -424,11 +426,11 @@ async function main() {
     console.warn(`[PitchPulse] BBC RSS failed: ${err.message}`);
   }
 
-  // Deduplicate news by URL/title and sort newest first
+  // Deduplicate news per leagueCode + URL/title and sort newest first
   const seenNews = new Set();
   const dedupedNews = [];
   for (const item of newsPool) {
-    const key = (item.url || item.title).toLowerCase();
+    const key = `${item.leagueCode}:${(item.url || item.title).toLowerCase()}`;
     if (!item.title || seenNews.has(key)) continue;
     seenNews.add(key);
     dedupedNews.push(item);

@@ -153,6 +153,13 @@ export interface NewsArticle {
   leagueCode: string;
 }
 
+export interface FavoriteTeam {
+  id: string;
+  name: string;
+  logo: string;
+  leagueCode: string;
+}
+
 export interface ApiSettings {
   autoRefreshSeconds: number;
   provider: 'espn-free' | 'api-football' | 'football-data';

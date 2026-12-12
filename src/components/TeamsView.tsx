@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2, Users } from 'lucide-react';
+import { Loader2, Star, Users } from 'lucide-react';
 import { getKnownPlayerPosition, translatePlayerName } from '../i18n/playerNames';
 import { translateTeamName } from '../i18n/teamNames';
 import {
@@ -14,14 +14,16 @@ import {
   getCachedPlayerMeta,
   subscribePlayerMeta,
 } from '../services/playerEnrichment';
-import type { Lang, SquadPlayer, TeamInfo } from '../types/football';
+import type { FavoriteTeam, Lang, SquadPlayer, TeamInfo } from '../types/football';
 import { PlayerAvatar } from './PlayerAvatar';
 
 interface TeamsViewProps {
   leagueCode: string;
-  teams: TeamInfo[];
+  teams: Array<TeamInfo & { leagueCodeOverride?: string }>;
   selectedTeamId: string | null;
   lang: Lang;
+  favoriteIds?: Set<string>;
+  onToggleFavorite?: (team: FavoriteTeam) => void;
   onSelectTeamId: (teamId: string) => void;
 }
 
@@ -44,6 +46,8 @@ export function TeamsView({
   teams,
   selectedTeamId,
   lang,
+  favoriteIds,
+  onToggleFavorite,
   onSelectTeamId,
 }: TeamsViewProps) {
   const [rosterCache, setRosterCache] = useState<Record<string, SquadPlayer[]>>({});
@@ -59,7 +63,8 @@ export function TeamsView({
     return teams.find((tm) => tm.id === selectedTeamId) || teams[0];
   }, [teams, selectedTeamId]);
 
-  const cacheKey = activeTeam ? `${leagueCode}:${activeTeam.id}` : '';
+  const effectiveTeamLeague = activeTeam?.leagueCodeOverride || leagueCode;
+  const cacheKey = activeTeam ? `${effectiveTeamLeague}:${activeTeam.id}` : '';
   const squad = cacheKey ? rosterCache[cacheKey] : undefined;
 
   useEffect(() => {
@@ -74,7 +79,7 @@ export function TeamsView({
 
     let mounted = true;
     setLoading(true);
-    fetchTeamRosterLive(leagueCode, activeTeam.id)
+    fetchTeamRosterLive(effectiveTeamLeague, activeTeam.id)
       .then((players) => {
         if (!mounted) return;
         setRosterCache((prev) => ({ ...prev, [cacheKey]: players }));
@@ -94,7 +99,7 @@ export function TeamsView({
     return () => {
       mounted = false;
     };
-  }, [activeTeam, cacheKey, leagueCode, rosterCache]);
+  }, [activeTeam, cacheKey, effectiveTeamLeague, rosterCache]);
 
   const grouped = useMemo(() => {
     const groups: Record<SquadGroupKey, Array<SquadPlayer & { effectivePos: string }>> = {
@@ -191,7 +196,29 @@ export function TeamsView({
                 </div>
               </div>
             </div>
-            <Users size={18} color="#10b981" />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {onToggleFavorite && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() =>
+                    onToggleFavorite({
+                      id: activeTeam.id,
+                      name: activeTeam.name,
+                      logo: activeTeam.logo,
+                      leagueCode: effectiveTeamLeague,
+                    })
+                  }
+                >
+                  <Star
+                    size={15}
+                    color={favoriteIds?.has(activeTeam.id) ? '#facc15' : 'var(--text-secondary)'}
+                    fill={favoriteIds?.has(activeTeam.id) ? '#facc15' : 'none'}
+                  />
+                </button>
+              )}
+              <Users size={18} color="#10b981" />
+            </div>
           </div>
         )}
 

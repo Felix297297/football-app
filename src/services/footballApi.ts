@@ -369,8 +369,8 @@ export async function fetchLeagueNewsLive(leagueCode: string): Promise<NewsArtic
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (data.articles || []).slice(0, 12).map((a: any) => ({
-    id: `espn-${a.dataSourceIdentifier || a.id || Math.random().toString(36).slice(2)}`,
+  return (data.articles || []).slice(0, 12).map((a: any, idx: number) => ({
+    id: `espn-${leagueCode}-${a.dataSourceIdentifier || a.id || idx}`,
     title: a.headline || '',
     summary: a.description || '',
     url: a.links?.web?.href || '',

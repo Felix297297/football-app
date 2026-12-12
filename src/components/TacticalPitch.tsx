@@ -31,16 +31,31 @@ function getDepthScore(p: LineupPlayer): number {
 }
 
 function getSideScore(p: LineupPlayer): number {
-  const raw = (p.position || '').toUpperCase();
-  if (raw.includes('LB') || raw.includes('LWB') || raw.includes('-L') || raw === 'LM' || raw === 'LW' || raw.includes('LEFT')) {
+  const raw = (p.position || '').trim().toUpperCase();
+  // Far-left touchline roles (-2) MUST sort outside inner-left (-1) so LB/LW never swap with LCB/LCM!
+  if (raw === 'LB' || raw === 'LWB' || raw === 'LM' || raw === 'LW' || raw === 'AM-L' || raw.includes('LEFT WING') || raw.includes('LEFT-BACK') || raw.includes('LEFT BACK')) {
+    return -2;
+  }
+  // Far-right touchline roles (+2) MUST sort outside inner-right (+1) so RB/RW never swap with RCB/RCM!
+  if (raw === 'RB' || raw === 'RWB' || raw === 'RM' || raw === 'RW' || raw === 'AM-R' || raw.includes('RIGHT WING') || raw.includes('RIGHT-BACK') || raw.includes('RIGHT BACK')) {
+    return 2;
+  }
+  // Inner-left roles (LCB, LDM, LCM, LCF)
+  if (raw.endsWith('-L') || raw.includes('LEFT')) {
     return -1;
   }
-  if (raw.includes('RB') || raw.includes('RWB') || raw.includes('-R') || raw === 'RM' || raw === 'RW' || raw.includes('RIGHT')) {
+  // Inner-right roles (RCB, RDM, RCM, RCF)
+  if (raw.endsWith('-R') || raw.includes('RIGHT')) {
     return 1;
   }
-  // Use ESPN formationPlace tiebreaker for natural left-to-right balance
-  if (p.formationPlace === 3 || p.formationPlace === 6 || p.formationPlace === 11) return -0.6;
-  if (p.formationPlace === 2 || p.formationPlace === 5 || p.formationPlace === 7) return 0.6;
+  // Fallback to standard ESPN formationPlace shirt positions:
+  // 3=LB(-2), 6=LCB(-1), 5=RCB(+1), 2=RB(+2), 11=LW(-2), 7=RW(+2), 4=LCM(-0.5), 8=RCM(+0.5)
+  if (p.formationPlace === 3 || p.formationPlace === 11) return -2;
+  if (p.formationPlace === 6) return -1;
+  if (p.formationPlace === 4) return -0.5;
+  if (p.formationPlace === 8) return 0.5;
+  if (p.formationPlace === 5) return 1;
+  if (p.formationPlace === 2 || p.formationPlace === 7) return 2;
   return 0;
 }
 

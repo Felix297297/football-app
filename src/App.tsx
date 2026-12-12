@@ -2,20 +2,22 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   CalendarDays,
-  ChevronRight,
   Newspaper,
+  Plus,
   RefreshCw,
   Search,
+  Star,
   Trophy,
   Users,
 } from 'lucide-react';
+import { FavoriteTeamsModal } from './components/FavoriteTeamsModal';
 import { MatchCard } from './components/MatchCard';
 import { MatchDetailModal } from './components/MatchDetailModal';
 import { NewsView } from './components/NewsView';
 import { RulesView } from './components/RulesView';
 import { StandingsView } from './components/StandingsView';
 import { TeamsView } from './components/TeamsView';
-import { getLeagueByCode, LEAGUES } from './data/leagues';
+import { LEAGUES } from './data/leagues';
 import { translateTeamName } from './i18n/teamNames';
 import { t } from './i18n/translations';
 import {
@@ -26,6 +28,7 @@ import {
   loadStaticSnapshots,
 } from './services/footballApi';
 import type {
+  FavoriteTeam,
   Lang,
   MatchDetail,
   MatchItem,
@@ -36,11 +39,23 @@ import type {
 } from './types/football';
 
 const LANG_KEY = 'pitchpulse_lang_v1';
+const FAV_TEAMS_KEY = 'pitchpulse_fav_teams_v1';
 
 function loadSavedLang(): Lang {
   const saved = localStorage.getItem(LANG_KEY);
   if (saved === 'zh-HK' || saved === 'en' || saved === 'ja') return saved;
   return 'zh-HK';
+}
+
+function loadSavedFavorites(): FavoriteTeam[] {
+  try {
+    const raw = localStorage.getItem(FAV_TEAMS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
 function getLocalDateKey(iso: string): string {
@@ -95,9 +110,31 @@ export default function App() {
   const [teams, setTeams] = useState<Record<string, TeamInfo[]>>({});
   const [news, setNews] = useState<NewsArticle[]>([]);
 
+  const [favorites, setFavorites] = useState<FavoriteTeam[]>(loadSavedFavorites);
+  const [showFavModal, setShowFavModal] = useState(false);
+
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const favoriteIds = useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
+  const favoriteNameKeys = useMemo(
+    () => new Set(favorites.map((f) => f.name.trim().toLowerCase())),
+    [favorites]
+  );
+
+  const handleToggleFavorite = useCallback((team: FavoriteTeam) => {
+    setFavorites((prev) => {
+      const exists = prev.some((f) => f.id === team.id);
+      const next = exists ? prev.filter((f) => f.id !== team.id) : [...prev, team];
+      try {
+        localStorage.setItem(FAV_TEAMS_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   const handleLangChange = (next: Lang) => {
     setLang(next);
@@ -120,20 +157,34 @@ export default function App() {
   const refreshLive = useCallback(async () => {
     setIsRefreshing(true);
     try {
+      const favLeagues = Array.from(
+        new Set([
+          ...favorites.map((f) => f.leagueCode),
+          'uefa.champions',
+          'uefa.europa',
+        ])
+      );
+
       const targetLeagues =
         selectedLeague === 'all'
           ? ['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1', 'uefa.champions', 'uefa.europa']
-          : [selectedLeague];
+          : selectedLeague === 'favorites'
+            ? favLeagues.length > 0
+              ? favLeagues
+              : ['eng.1']
+            : [selectedLeague];
+
+      const isSingleLeague = selectedLeague !== 'all' && selectedLeague !== 'favorites';
 
       const [matchResults, standingResults, teamResults, newsResults] = await Promise.all([
         Promise.allSettled(targetLeagues.map((code) => fetchLeagueMatchesLive(code))),
-        selectedLeague !== 'all'
+        isSingleLeague
           ? Promise.allSettled([fetchLeagueStandingsLive(selectedLeague)])
           : Promise.resolve([]),
-        selectedLeague !== 'all'
+        isSingleLeague
           ? Promise.allSettled([fetchLeagueTeamsLive(selectedLeague)])
           : Promise.resolve([]),
-        Promise.allSettled(targetLeagues.slice(0, 3).map((code) => fetchLeagueNewsLive(code))),
+        Promise.allSettled(targetLeagues.slice(0, 4).map((code) => fetchLeagueNewsLive(code))),
       ]);
 
       const fetchedMatches: MatchItem[] = [];
@@ -150,14 +201,15 @@ export default function App() {
         });
       }
 
-      if (selectedLeague !== 'all' && standingResults[0]?.status === 'fulfilled') {
+      if (isSingleLeague && standingResults[0]?.status === 'fulfilled') {
         setStandings((prev) => ({
           ...prev,
-          [selectedLeague]: standingResults[0].status === 'fulfilled' ? standingResults[0].value : [],
+          [selectedLeague]:
+            standingResults[0].status === 'fulfilled' ? standingResults[0].value : [],
         }));
       }
 
-      if (selectedLeague !== 'all' && teamResults[0]?.status === 'fulfilled') {
+      if (isSingleLeague && teamResults[0]?.status === 'fulfilled') {
         setTeams((prev) => ({
           ...prev,
           [selectedLeague]: teamResults[0].status === 'fulfilled' ? teamResults[0].value : [],
@@ -187,7 +239,7 @@ export default function App() {
     } finally {
       setIsRefreshing(false);
     }
-  }, [selectedLeague]);
+  }, [selectedLeague, favorites]);
 
   const hasLiveMatches = useMemo(
     () => matches.some((m) => m.status.state === 'in'),
@@ -217,11 +269,21 @@ export default function App() {
     return map;
   }, [standings]);
 
-  // League-scoped match counts per status
+  // League / Favorites scoped matches
   const leagueMatches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return matches.filter((m) => {
-      if (selectedLeague !== 'all' && m.leagueCode !== selectedLeague) return false;
+      if (selectedLeague === 'favorites') {
+        const isFavMatch =
+          favoriteIds.has(m.home.id) ||
+          favoriteIds.has(m.away.id) ||
+          favoriteNameKeys.has(m.home.name.trim().toLowerCase()) ||
+          favoriteNameKeys.has(m.away.name.trim().toLowerCase());
+        if (!isFavMatch) return false;
+      } else if (selectedLeague !== 'all' && m.leagueCode !== selectedLeague) {
+        return false;
+      }
+
       if (q) {
         const hay = [
           m.home.name,
@@ -236,7 +298,7 @@ export default function App() {
       }
       return true;
     });
-  }, [matches, selectedLeague, searchQuery, lang]);
+  }, [matches, selectedLeague, searchQuery, lang, favoriteIds, favoriteNameKeys]);
 
   const matchCounts = useMemo(() => {
     let live = 0;
@@ -269,15 +331,14 @@ export default function App() {
       return m.status.state === 'pre' && !m.status.completed;
     });
 
-    // Finished matches: newest first; Upcoming/Live matches: chronological
     if (matchFilter === 'finished') {
       return [...subset].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     }
     return [...subset].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   }, [leagueMatches, matchFilter]);
 
+  // Group ALL views by Date (All Leagues, Favorites, and Individual Leagues!)
   const groupedByDate = useMemo(() => {
-    if (selectedLeague !== 'all') return null;
     const map = new Map<string, { label: string; items: MatchItem[] }>();
     for (const m of filteredMatches) {
       const key = getLocalDateKey(m.date);
@@ -289,7 +350,7 @@ export default function App() {
       }
     }
     return Array.from(map.entries());
-  }, [filteredMatches, selectedLeague, lang]);
+  }, [filteredMatches, lang]);
 
   const selectedMatch = useMemo(
     () => (selectedMatchId ? matches.find((m) => m.id === selectedMatchId) || null : null),
@@ -299,15 +360,47 @@ export default function App() {
   const filteredNews = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return news.filter((a) => {
-      if (selectedLeague !== 'all' && a.leagueCode !== selectedLeague) {
+      if (selectedLeague === 'favorites') {
+        if (!favorites.length) return false;
+        const text = `${a.title} ${a.summary}`.toLowerCase();
+        const mentionsFav = favorites.some((f) => {
+          const en = f.name.toLowerCase();
+          const shortEn = en.replace(/\s+(fc|cf|united|city|hotspur)$/i, '').trim();
+          return text.includes(en) || (shortEn.length >= 4 && text.includes(shortEn));
+        });
+        const inFavLeague = favorites.some((f) => f.leagueCode === a.leagueCode);
+        if (!mentionsFav && !inFavLeague) return false;
+      } else if (selectedLeague !== 'all' && a.leagueCode !== selectedLeague) {
         return false;
       }
+
       if (q && !`${a.title} ${a.summary} ${a.source}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [news, selectedLeague, searchQuery]);
+  }, [news, selectedLeague, searchQuery, favorites]);
 
-  const effectiveLeagueForTable = selectedLeague === 'all' ? 'eng.1' : selectedLeague;
+  const effectiveLeagueForTable =
+    selectedLeague === 'all' || selectedLeague === 'favorites' ? 'eng.1' : selectedLeague;
+
+  const favoriteLeagueCodes = useMemo(
+    () => Array.from(new Set(favorites.map((f) => f.leagueCode))),
+    [favorites]
+  );
+
+  const favoriteTeamsAsInfo = useMemo(
+    () =>
+      favorites.map((f) => ({
+        id: f.id,
+        name: f.name,
+        shortName: f.name,
+        abbreviation: '',
+        logo: f.logo,
+        color: '#10b981',
+        venue: '',
+        leagueCodeOverride: f.leagueCode,
+      })),
+    [favorites]
+  );
 
   const navItems: Array<{ id: NavTab; label: string; icon: typeof CalendarDays }> = [
     { id: 'matches', label: t(lang, 'navMatches'), icon: CalendarDays },
@@ -322,6 +415,8 @@ export default function App() {
     setSelectedTeamId(teamId);
     setActiveTab('teams');
   };
+
+  const showLeagueTagOnCards = selectedLeague === 'all' || selectedLeague === 'favorites';
 
   return (
     <div className="app-shell">
@@ -402,6 +497,31 @@ export default function App() {
             >
               🌐 {t(lang, 'allLeagues')}
             </button>
+
+            <button
+              className={`league-chip ${selectedLeague === 'favorites' ? 'active' : ''}`}
+              style={
+                selectedLeague === 'favorites'
+                  ? {
+                      borderColor: '#facc15',
+                      background: 'rgba(250, 204, 21, 0.16)',
+                      color: '#fde047',
+                    }
+                  : undefined
+              }
+              onClick={() => setSelectedLeague('favorites')}
+            >
+              <Star
+                size={14}
+                color="#facc15"
+                fill={favorites.length > 0 ? '#facc15' : 'none'}
+              />
+              <span>
+                {t(lang, 'favTeams')}
+                {favorites.length > 0 ? ` (${favorites.length})` : ''}
+              </span>
+            </button>
+
             {LEAGUES.map((league) => (
               <button
                 key={league.code}
@@ -413,104 +533,193 @@ export default function App() {
               </button>
             ))}
           </div>
-        </div>
 
-        {/* Tab views */}
-        {activeTab === 'matches' && (
-          <section>
-            <div className="filter-row">
-              {(['live', 'upcoming', 'finished'] as const).map((f) => {
-                const count = matchCounts[f];
-                const labelKey =
-                  f === 'live'
-                    ? 'filterLive'
-                    : f === 'upcoming'
-                      ? 'filterUpcoming'
-                      : 'filterFinished';
+          {/* Favorite teams quick ribbon when Favorites is selected */}
+          {selectedLeague === 'favorites' && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                flexWrap: 'wrap',
+                padding: '10px 12px',
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 14,
+              }}
+            >
+              {favorites.map((fav) => {
+                const name = translateTeamName(fav.name, lang);
                 return (
-                  <button
-                    key={f}
-                    className={`filter-chip ${matchFilter === f ? 'active' : ''}`}
-                    onClick={() => setMatchFilter(f)}
+                  <span
+                    key={fav.id}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      background: 'rgba(250, 204, 21, 0.12)',
+                      border: '1px solid rgba(250, 204, 21, 0.35)',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                    }}
                   >
-                    {f === 'live' && count > 0 && (
-                      <span
-                        className="dot-red"
-                        style={{ display: 'inline-block', marginRight: 6, verticalAlign: 'middle' }}
-                      />
+                    {fav.logo && (
+                      <img src={fav.logo} alt={name} width={16} height={16} style={{ objectFit: 'contain' }} />
                     )}
-                    {t(lang, labelKey)} ({count})
-                  </button>
+                    {name}
+                  </span>
                 );
               })}
-            </div>
 
-            {filteredMatches.length > 0 ? (
-              groupedByDate ? (
-                groupedByDate.map(([dateKey, group]) => (
-                  <div key={dateKey} className="league-group-block">
-                    <div className="date-group-header">
-                      <CalendarDays size={15} color="#10b981" />
-                      <span>{group.label}</span>
-                      <span className="date-group-count">{group.items.length}</span>
+              <button
+                type="button"
+                className="icon-btn"
+                style={{ borderColor: '#facc15', color: '#fde047' }}
+                onClick={() => setShowFavModal(true)}
+              >
+                <Plus size={14} />
+                <span>{t(lang, 'manageFavs')}</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Empty prompt if Favorites selected with 0 teams */}
+        {selectedLeague === 'favorites' && favorites.length === 0 ? (
+          <div className="empty-state">
+            <Star size={30} color="#facc15" fill="#facc15" style={{ marginBottom: 10 }} />
+            <div style={{ maxWidth: 460, margin: '0 auto 14px', lineHeight: 1.6 }}>
+              {t(lang, 'addFavPrompt')}
+            </div>
+            <button
+              type="button"
+              className="nav-pill active"
+              style={{ background: '#facc15', color: '#090d16' }}
+              onClick={() => setShowFavModal(true)}
+            >
+              <Plus size={16} />
+              {t(lang, 'pickFavTitle')}
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* Tab views */}
+            {activeTab === 'matches' && (
+              <section>
+                <div className="filter-row">
+                  {(['live', 'upcoming', 'finished'] as const).map((f) => {
+                    const count = matchCounts[f];
+                    const labelKey =
+                      f === 'live'
+                        ? 'filterLive'
+                        : f === 'upcoming'
+                          ? 'filterUpcoming'
+                          : 'filterFinished';
+                    return (
+                      <button
+                        key={f}
+                        className={`filter-chip ${matchFilter === f ? 'active' : ''}`}
+                        onClick={() => setMatchFilter(f)}
+                      >
+                        {f === 'live' && count > 0 && (
+                          <span
+                            className="dot-red"
+                            style={{
+                              display: 'inline-block',
+                              marginRight: 6,
+                              verticalAlign: 'middle',
+                            }}
+                          />
+                        )}
+                        {t(lang, labelKey)} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {groupedByDate.length > 0 ? (
+                  groupedByDate.map(([dateKey, group]) => (
+                    <div key={dateKey} className="league-group-block">
+                      <div className="date-group-header">
+                        <CalendarDays size={15} color="#10b981" />
+                        <span>{group.label}</span>
+                        <span className="date-group-count">{group.items.length}</span>
+                      </div>
+                      <div className="match-grid">
+                        {group.items.map((match) => (
+                          <MatchCard
+                            key={match.id}
+                            match={match}
+                            lang={lang}
+                            showLeagueTag={showLeagueTagOnCards}
+                            homeRecord={teamRecords[match.home.id]}
+                            awayRecord={teamRecords[match.away.id]}
+                            onSelect={(m) => setSelectedMatchId(m.id)}
+                          />
+                        ))}
+                      </div>
                     </div>
-                    <div className="match-grid">
-                      {group.items.map((match) => (
-                        <MatchCard
-                          key={match.id}
-                          match={match}
-                          lang={lang}
-                          showLeagueTag
-                          homeRecord={teamRecords[match.home.id]}
-                          awayRecord={teamRecords[match.away.id]}
-                          onSelect={(m) => setSelectedMatchId(m.id)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="match-grid">
-                  {filteredMatches.map((match) => (
-                    <MatchCard
-                      key={match.id}
-                      match={match}
+                  ))
+                ) : (
+                  <div className="empty-state">{t(lang, 'noMatches')}</div>
+                )}
+              </section>
+            )}
+
+            {activeTab === 'standings' &&
+              (selectedLeague === 'favorites' ? (
+                <div>
+                  {favoriteLeagueCodes.map((code) => (
+                    <StandingsView
+                      key={code}
+                      leagueCode={code}
+                      groups={standings[code] || []}
                       lang={lang}
-                      homeRecord={teamRecords[match.home.id]}
-                      awayRecord={teamRecords[match.away.id]}
-                      onSelect={(m) => setSelectedMatchId(m.id)}
+                      favoriteIds={favoriteIds}
+                      onToggleFavorite={handleToggleFavorite}
+                      onSelectTeam={handleJumpToTeam}
                     />
                   ))}
                 </div>
-              )
-            ) : (
-              <div className="empty-state">{t(lang, 'noMatches')}</div>
+              ) : (
+                <StandingsView
+                  leagueCode={effectiveLeagueForTable}
+                  groups={standings[effectiveLeagueForTable] || []}
+                  lang={lang}
+                  favoriteIds={favoriteIds}
+                  onToggleFavorite={handleToggleFavorite}
+                  onSelectTeam={handleJumpToTeam}
+                />
+              ))}
+
+            {activeTab === 'teams' && (
+              <TeamsView
+                leagueCode={effectiveLeagueForTable}
+                teams={
+                  selectedLeague === 'favorites'
+                    ? favoriteTeamsAsInfo
+                    : teams[effectiveLeagueForTable] || []
+                }
+                selectedTeamId={selectedTeamId}
+                lang={lang}
+                favoriteIds={favoriteIds}
+                onToggleFavorite={handleToggleFavorite}
+                onSelectTeamId={setSelectedTeamId}
+              />
             )}
-          </section>
+
+            {activeTab === 'news' && <NewsView articles={filteredNews} lang={lang} />}
+
+            {activeTab === 'rules' && (
+              <RulesView
+                selectedLeague={selectedLeague === 'favorites' ? 'all' : selectedLeague}
+                lang={lang}
+              />
+            )}
+          </>
         )}
-
-        {activeTab === 'standings' && (
-          <StandingsView
-            leagueCode={effectiveLeagueForTable}
-            groups={standings[effectiveLeagueForTable] || []}
-            lang={lang}
-            onSelectTeam={handleJumpToTeam}
-          />
-        )}
-
-        {activeTab === 'teams' && (
-          <TeamsView
-            leagueCode={effectiveLeagueForTable}
-            teams={teams[effectiveLeagueForTable] || []}
-            selectedTeamId={selectedTeamId}
-            lang={lang}
-            onSelectTeamId={setSelectedTeamId}
-          />
-        )}
-
-        {activeTab === 'news' && <NewsView articles={filteredNews} lang={lang} />}
-
-        {activeTab === 'rules' && <RulesView selectedLeague={selectedLeague} lang={lang} />}
       </main>
 
       {/* Mobile bottom tab bar */}
@@ -536,11 +745,23 @@ export default function App() {
           cachedDetail={matchDetails[selectedMatch.id]}
           homeRecord={teamRecords[selectedMatch.home.id]}
           awayRecord={teamRecords[selectedMatch.away.id]}
+          favoriteIds={favoriteIds}
+          onToggleFavorite={handleToggleFavorite}
           lang={lang}
           onClose={() => setSelectedMatchId(null)}
           onDetailLoaded={(id, detail) =>
             setMatchDetails((prev) => ({ ...prev, [id]: detail }))
           }
+        />
+      )}
+
+      {showFavModal && (
+        <FavoriteTeamsModal
+          teamsByLeague={teams}
+          favorites={favorites}
+          lang={lang}
+          onToggleFavorite={handleToggleFavorite}
+          onClose={() => setShowFavModal(false)}
         />
       )}
     </div>

@@ -58,7 +58,9 @@ const TEAM_DICTIONARY: Record<string, { hk: string; ja: string }> = {
   'rayo vallecano': { hk: '華歷簡奴', ja: 'ラージョ・バジェカーノ' },
   'espanyol': { hk: '愛斯賓奴', ja: 'エスパニョール' },
   'alaves': { hk: '艾拉維斯', ja: 'アラベス' },
+  'alavés': { hk: '艾拉維斯', ja: 'アラベス' },
   'deportivo alavés': { hk: '艾拉維斯', ja: 'アラベス' },
+  'deportivo alaves': { hk: '艾拉維斯', ja: 'アラベス' },
   'las palmas': { hk: '拉斯彭馬斯', ja: 'ラス・パルマス' },
   'leganes': { hk: '利根尼斯', ja: 'レガネス' },
   'real valladolid': { hk: '華拉度列', ja: 'バジャドリード' },
@@ -271,15 +273,16 @@ const TEAM_DICTIONARY: Record<string, { hk: string; ja: string }> = {
 export function translateTeamName(englishName: string, lang: Lang): string {
   if (!englishName || lang === 'en') return englishName;
   const key = englishName.trim().toLowerCase();
-  const exact = TEAM_DICTIONARY[key];
+  const asciiKey = key.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const exact = TEAM_DICTIONARY[key] || TEAM_DICTIONARY[asciiKey];
   if (exact) {
     return lang === 'zh-HK' ? exact.hk : exact.ja;
   }
 
   // Try stripping common suffixes/prefixes like FC, AFC, CF, SC
-  const simplified = key
-    .replace(/^(fc|afc|sc|cf|ac|as|rc|ogc|vfb|vfl|tsg|sv|1\. fc|rb)\s+/i, '')
-    .replace(/\s+(fc|afc|cf|sc|united|city)$/i, (m) => m);
+  const simplified = asciiKey
+    .replace(/^(fc|afc|sc|cf|ac|as|rc|ogc|vfb|vfl|tsg|sv|1\. fc|rb|cd|ud|rcd|ca)\s+/i, '')
+    .replace(/\s+(fc|afc|cf|sc)$/i, '');
   if (TEAM_DICTIONARY[simplified]) {
     return lang === 'zh-HK' ? TEAM_DICTIONARY[simplified].hk : TEAM_DICTIONARY[simplified].ja;
   }

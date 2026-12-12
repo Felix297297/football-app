@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Loader2, Shield, X } from 'lucide-react';
+import { Loader2, Shield, Star, X } from 'lucide-react';
 import { translateEventText, translateEventType, translateStatLabel } from '../i18n/matchTerms';
 import { translateTeamName } from '../i18n/teamNames';
 import { t } from '../i18n/translations';
 import { fetchMatchDetailLive } from '../services/footballApi';
-import type { Lang, MatchDetail, MatchItem } from '../types/football';
+import type { FavoriteTeam, Lang, MatchDetail, MatchItem } from '../types/football';
 import { localizeMatchStatusDetail } from './MatchCard';
 import { TacticalPitch } from './TacticalPitch';
 
@@ -13,6 +13,8 @@ interface MatchDetailModalProps {
   cachedDetail?: MatchDetail;
   homeRecord?: string;
   awayRecord?: string;
+  favoriteIds?: Set<string>;
+  onToggleFavorite?: (team: FavoriteTeam) => void;
   lang: Lang;
   onClose: () => void;
   onDetailLoaded: (matchId: string, detail: MatchDetail) => void;
@@ -46,6 +48,8 @@ export function MatchDetailModal({
   cachedDetail,
   homeRecord,
   awayRecord,
+  favoriteIds,
+  onToggleFavorite,
   lang,
   onClose,
   onDetailLoaded,
@@ -120,7 +124,29 @@ export function MatchDetailModal({
               {match.home.logo && (
                 <img src={match.home.logo} alt={homeName} width={46} height={46} style={{ objectFit: 'contain' }} />
               )}
-              <strong style={{ fontSize: '0.96rem' }}>{homeName}</strong>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <strong style={{ fontSize: '0.96rem' }}>{homeName}</strong>
+                {onToggleFavorite && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onToggleFavorite({
+                        id: match.home.id,
+                        name: match.home.name,
+                        logo: match.home.logo,
+                        leagueCode: match.leagueCode,
+                      })
+                    }
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, display: 'inline-flex' }}
+                  >
+                    <Star
+                      size={14}
+                      color={favoriteIds?.has(match.home.id) ? '#facc15' : 'var(--text-muted)'}
+                      fill={favoriteIds?.has(match.home.id) ? '#facc15' : 'none'}
+                    />
+                  </button>
+                )}
+              </div>
               {homeRecord && <span className="apple-wdl-sub">{homeRecord}</span>}
             </div>
 
@@ -155,7 +181,29 @@ export function MatchDetailModal({
               {match.away.logo && (
                 <img src={match.away.logo} alt={awayName} width={46} height={46} style={{ objectFit: 'contain' }} />
               )}
-              <strong style={{ fontSize: '0.96rem' }}>{awayName}</strong>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <strong style={{ fontSize: '0.96rem' }}>{awayName}</strong>
+                {onToggleFavorite && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onToggleFavorite({
+                        id: match.away.id,
+                        name: match.away.name,
+                        logo: match.away.logo,
+                        leagueCode: match.leagueCode,
+                      })
+                    }
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, display: 'inline-flex' }}
+                  >
+                    <Star
+                      size={14}
+                      color={favoriteIds?.has(match.away.id) ? '#facc15' : 'var(--text-muted)'}
+                      fill={favoriteIds?.has(match.away.id) ? '#facc15' : 'none'}
+                    />
+                  </button>
+                )}
+              </div>
               {awayRecord && <span className="apple-wdl-sub">{awayRecord}</span>}
             </div>
           </div>

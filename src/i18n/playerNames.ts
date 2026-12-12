@@ -277,6 +277,12 @@ const PLAYER_DICTIONARY: Record<string, { hk: string; ja: string }> = {
   'karim adeyemi': { hk: '艾迪耶美', ja: 'カリム・アデイェミ' },
   'jamie gittens': { hk: '傑騰斯', ja: 'ジェイミー・ギッテンス' },
   'xavi simons': { hk: '沙維西蒙斯', ja: 'シャビ・シモンズ' },
+  'lucas digne': { hk: '迪治尼', ja: 'リュカ・ディーニュ' },
+  'adrien rabiot': { hk: '拉比奧特', ja: 'アドリアン・ラビオ' },
+  'matteo guendouzi': { hk: '根度斯', ja: 'マテオ・ゲンドゥージ' },
+  'manu kone': { hk: '馬奴干尼', ja: 'マヌ・コネ' },
+  'warren zaire-emery': { hk: '薩伊艾美利', ja: 'ウォーレン・ザイール＝エムリ' },
+  'randal kolo muani': { hk: '高路梅安尼', ja: 'ランダル・コロ・ムアニ' },
 };
 
 // Instant tactical role fallback for top players & wingers before external enrichment finishes
