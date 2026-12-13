@@ -16,7 +16,7 @@ export const LEAGUES: LeagueConfig[] = [
         pointsSystem: '勝 3 分、和 1 分、負 0 分',
         tiebreakers: ['得失球差 (GD)', '總入球 (GF)', '對賽成績', '對賽作客入球', '中立場附加賽'],
         qualificationZones: [
-          { label: '歐聯分組賽 (UCL)', color: '#10b981', spots: '第 1–4 名' },
+          { label: '歐冠正賽 (UCL)', color: '#10b981', spots: '第 1–4 名' },
           { label: '歐霸盃 (UEL)', color: '#3b82f6', spots: '第 5 名' },
           { label: '降班英冠', color: '#ef4444', spots: '第 18–20 名' },
         ],
@@ -65,7 +65,7 @@ export const LEAGUES: LeagueConfig[] = [
         pointsSystem: '勝 3 分、和 1 分、負 0 分',
         tiebreakers: ['對賽積分', '對賽得失球差', '總得失球差', '總入球', '公平競技分'],
         qualificationZones: [
-          { label: '歐聯分組賽 (UCL)', color: '#10b981', spots: '第 1–4 名' },
+          { label: '歐冠正賽 (UCL)', color: '#10b981', spots: '第 1–4 名' },
           { label: '歐霸盃 (UEL)', color: '#3b82f6', spots: '第 5 名' },
           { label: '歐協聯 (UECL)', color: '#06b6d4', spots: '第 6 名' },
           { label: '降班西乙', color: '#ef4444', spots: '第 18–20 名' },
@@ -117,7 +117,7 @@ export const LEAGUES: LeagueConfig[] = [
         pointsSystem: '勝 3 分、和 1 分、負 0 分',
         tiebreakers: ['總得失球差', '總入球', '對賽積分', '對賽作客入球', '總作客入球'],
         qualificationZones: [
-          { label: '歐聯 (UCL)', color: '#10b981', spots: '第 1–4 名' },
+          { label: '歐冠 (UCL)', color: '#10b981', spots: '第 1–4 名' },
           { label: '歐霸盃 (UEL)', color: '#3b82f6', spots: '第 5 名' },
           { label: '歐協聯附加賽', color: '#06b6d4', spots: '第 6 名' },
           { label: '升降班附加賽', color: '#f59e0b', spots: '第 16 名' },
@@ -172,7 +172,7 @@ export const LEAGUES: LeagueConfig[] = [
         pointsSystem: '勝 3 分、和 1 分、負 0 分',
         tiebreakers: ['冠軍/降班同分附加賽', '對賽積分', '對賽得失球差', '總得失球差', '總入球'],
         qualificationZones: [
-          { label: '歐聯 (UCL)', color: '#10b981', spots: '第 1–4 名' },
+          { label: '歐冠 (UCL)', color: '#10b981', spots: '第 1–4 名' },
           { label: '歐霸盃 (UEL)', color: '#3b82f6', spots: '第 5 名' },
           { label: '歐協聯附加賽', color: '#06b6d4', spots: '第 6 名' },
           { label: '降班意乙', color: '#ef4444', spots: '第 18–20 名' },
@@ -224,8 +224,8 @@ export const LEAGUES: LeagueConfig[] = [
         pointsSystem: '勝 3 分、和 1 分、負 0 分',
         tiebreakers: ['總得失球差', '對賽積分', '對賽得失球差', '總入球', '公平競技分'],
         qualificationZones: [
-          { label: '歐聯正賽 (UCL)', color: '#10b981', spots: '第 1–3 名' },
-          { label: '歐聯外圍賽', color: '#34d399', spots: '第 4 名' },
+          { label: '歐冠正賽 (UCL)', color: '#10b981', spots: '第 1–3 名' },
+          { label: '歐冠外圍賽', color: '#34d399', spots: '第 4 名' },
           { label: '歐霸盃 (UEL)', color: '#3b82f6', spots: '第 5 名' },
           { label: '升降班附加賽', color: '#f59e0b', spots: '第 16 名' },
           { label: '降班法乙', color: '#ef4444', spots: '第 17–18 名' },
@@ -269,8 +269,8 @@ export const LEAGUES: LeagueConfig[] = [
     category: 'uefa',
     countryCode: '⭐',
     accent: '#6366f1',
-    name: { 'zh-HK': '歐洲聯賽冠軍盃', en: 'UEFA Champions League', ja: 'UEFAチャンピオンズリーグ' },
-    shortName: { 'zh-HK': '歐聯', en: 'UCL', ja: 'UCL' },
+    name: { 'zh-HK': '歐洲冠軍聯賽', en: 'UEFA Champions League', ja: 'UEFAチャンピオンズリーグ' },
+    shortName: { 'zh-HK': '歐冠', en: 'UCL', ja: 'UCL' },
     rules: {
       'zh-HK': {
         format: '新制 36 隊瑞士制聯賽階段（每隊踢 8 場不同對手），前 8 名直入 16 強，第 9–24 名踢兩回合淘汰賽附加賽。',
@@ -322,7 +322,7 @@ export const LEAGUES: LeagueConfig[] = [
     shortName: { 'zh-HK': '歐霸', en: 'UEL', ja: 'UEL' },
     rules: {
       'zh-HK': {
-        format: '36 隊瑞士制聯賽階段（每隊 8 場），前 8 名直入 16 強，第 9–24 名踢附加賽，冠軍直獲來季歐聯資格。',
+        format: '36 隊瑞士制聯賽階段（每隊 8 場），前 8 名直入 16 強，第 9–24 名踢附加賽，冠軍直獲來季歐冠資格。',
         teamsCount: '36 隊',
         matchdays: '8 輪聯賽階段 + 淘汰賽',
         pointsSystem: '勝 3 分、和 1 分、負 0 分',

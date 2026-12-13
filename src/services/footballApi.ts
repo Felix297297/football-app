@@ -199,11 +199,12 @@ export interface SnapshotBundle {
 }
 
 export async function loadStaticSnapshots(): Promise<SnapshotBundle> {
+  const v = Date.now();
   const [mRes, sRes, tRes, nRes] = await Promise.allSettled([
-    fetch('./data/matches.json').then((r) => (r.ok ? r.json() : null)),
-    fetch('./data/standings.json').then((r) => (r.ok ? r.json() : null)),
-    fetch('./data/teams.json').then((r) => (r.ok ? r.json() : null)),
-    fetch('./data/news.json').then((r) => (r.ok ? r.json() : null)),
+    fetch(`./data/matches.json?v=${v}`).then((r) => (r.ok ? r.json() : null)),
+    fetch(`./data/standings.json?v=${v}`).then((r) => (r.ok ? r.json() : null)),
+    fetch(`./data/teams.json?v=${v}`).then((r) => (r.ok ? r.json() : null)),
+    fetch(`./data/news.json?v=${v}`).then((r) => (r.ok ? r.json() : null)),
   ]);
 
   const mVal = mRes.status === 'fulfilled' ? mRes.value : null;
