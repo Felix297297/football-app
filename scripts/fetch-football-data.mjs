@@ -14,6 +14,7 @@ const LEAGUES = [
   { code: 'uefa.champions', name: 'UEFA Champions League', category: 'uefa' },
   { code: 'uefa.europa', name: 'UEFA Europa League', category: 'uefa' },
   { code: 'fifa.world', name: 'FIFA World Cup', category: 'intl' },
+  { code: 'uefa.nations', name: 'UEFA Nations League', category: 'intl' },
   { code: 'uefa.euro', name: 'UEFA Euro', category: 'intl' },
   { code: 'fifa.friendly', name: 'International Friendlies', category: 'intl' },
 ];
@@ -47,10 +48,19 @@ function extractAllMatchdayDates(calendar, leagueCode, anchorIso) {
         const sMs = new Date(entry.startDate).getTime();
         const eMs = new Date(entry.endDate).getTime();
         if (Number.isNaN(sMs) || Number.isNaN(eMs)) continue;
-        // Clamp huge season spans to [-42 days, +52 days] around anchor for club cups, or full tournament for World Cup/Euro
+        // Clamp huge season spans around anchor
         const isSummerTournament = leagueCode === 'fifa.world' || leagueCode === 'uefa.euro';
-        const minMs = isSummerTournament ? sMs : Math.max(sMs, anchorMs - 42 * 86400_000);
-        const maxMs = isSummerTournament ? Math.min(eMs, anchorMs + 7 * 86400_000) : Math.min(eMs, anchorMs + 52 * 86400_000);
+        const isNationsLeague = leagueCode === 'uefa.nations';
+        const minMs = isSummerTournament
+          ? sMs
+          : isNationsLeague
+            ? Math.max(sMs, anchorMs - 58 * 86400_000)
+            : Math.max(sMs, anchorMs - 42 * 86400_000);
+        const maxMs = isSummerTournament
+          ? Math.min(eMs, anchorMs + 7 * 86400_000)
+          : isNationsLeague
+            ? Math.min(eMs, anchorMs + 7 * 86400_000)
+            : Math.min(eMs, anchorMs + 52 * 86400_000);
         for (let t = minMs; t <= maxMs; t += 86400_000) {
           const dow = new Date(t).getUTCDay(); // 0=Sun..6=Sat
           // UCL/UEL play Tue(2), Wed(3), Thu(4)
@@ -68,7 +78,7 @@ function extractAllMatchdayDates(calendar, leagueCode, anchorIso) {
   }
 
   const sorted = Array.from(unique.values()).sort((a, b) => a.ms - b.ms);
-  if (leagueCode === 'fifa.world' || leagueCode === 'uefa.euro') {
+  if (leagueCode === 'fifa.world' || leagueCode === 'uefa.euro' || leagueCode === 'uefa.nations') {
     return sorted.map((x) => x.ymd);
   }
   const past = sorted.filter((x) => x.ms < anchorMs - 43200_000).slice(-12);

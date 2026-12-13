@@ -32,7 +32,13 @@ export function StandingsView({
 }: StandingsViewProps) {
   const league = getLeagueByCode(leagueCode);
   const seasonHint =
-    leagueCode === 'uefa.euro' ? ' (2024)' : leagueCode === 'fifa.world' ? ' (2026)' : '';
+    leagueCode === 'uefa.euro'
+      ? ' (2024)'
+      : leagueCode === 'fifa.world'
+        ? ' (2026)'
+        : leagueCode === 'uefa.nations'
+          ? ' (2026/27)'
+          : '';
 
   if (!groups || groups.length === 0) {
     return <div className="empty-state">{t(lang, 'noStandings')}</div>;
