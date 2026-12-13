@@ -297,6 +297,8 @@ const PLAYER_DICTIONARY: Record<string, { hk: string; ja: string }> = {
   'goncalo ramos': { hk: '干卡路拉莫斯', ja: 'ゴンサロ・ラモス' },
   'francesco camarda': { hk: '卡馬達', ja: 'フランチェスコ・カマルダ' },
   'omari hutchinson': { hk: '赫捷臣', ja: 'オマリ・ハッチンソン' },
+  'nacho': { hk: '拿祖', ja: 'ナチョ' },
+  'nacho fernandez': { hk: '拿祖', ja: 'ナチョ' },
 };
 
 // Instant tactical role fallback for top players & wingers before external enrichment finishes

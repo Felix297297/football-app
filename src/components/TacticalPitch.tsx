@@ -18,6 +18,10 @@ interface TacticalPitchProps {
 }
 
 function getDepthScore(p: LineupPlayer): number {
+  const raw = (p.position || '').trim().toUpperCase();
+  if (raw === 'LF' || raw === 'RF' || raw === 'F-L' || raw === 'F-R' || raw === 'CF-L' || raw === 'CF-R') {
+    return 4.8;
+  }
   const code = normalizePositionCode(p.position);
   if (code === 'GK' || p.formationPlace === 1) return 0;
   if (code === 'CB' || code === 'LB' || code === 'RB' || code === 'DF') return 1;
@@ -32,24 +36,51 @@ function getDepthScore(p: LineupPlayer): number {
 
 function getSideScore(p: LineupPlayer): number {
   const raw = (p.position || '').trim().toUpperCase();
-  // Far-left touchline roles (-2) MUST sort outside inner-left (-1) so LB/LW never swap with LCB/LCM!
-  if (raw === 'LB' || raw === 'LWB' || raw === 'LM' || raw === 'LW' || raw === 'AM-L' || raw.includes('LEFT WING') || raw.includes('LEFT-BACK') || raw.includes('LEFT BACK')) {
+  // Far-left touchline roles (-2) MUST sort outside inner-left (-1) so LB/LW/LF never swap with LCB/ST!
+  if (
+    raw === 'LB' ||
+    raw === 'LWB' ||
+    raw === 'LM' ||
+    raw === 'LW' ||
+    raw === 'LF' ||
+    raw === 'F-L' ||
+    raw === 'AM-L' ||
+    raw.includes('LEFT WING') ||
+    raw.includes('LEFT FORWARD') ||
+    raw.includes('LEFT-BACK') ||
+    raw.includes('LEFT BACK')
+  ) {
     return -2;
   }
-  // Far-right touchline roles (+2) MUST sort outside inner-right (+1) so RB/RW never swap with RCB/RCM!
-  if (raw === 'RB' || raw === 'RWB' || raw === 'RM' || raw === 'RW' || raw === 'AM-R' || raw.includes('RIGHT WING') || raw.includes('RIGHT-BACK') || raw.includes('RIGHT BACK')) {
+  // Far-right touchline roles (+2) MUST sort outside inner-right (+1) so RB/RW/RF never swap with RCB/ST!
+  if (
+    raw === 'RB' ||
+    raw === 'RWB' ||
+    raw === 'RM' ||
+    raw === 'RW' ||
+    raw === 'RF' ||
+    raw === 'F-R' ||
+    raw === 'AM-R' ||
+    raw.includes('RIGHT WING') ||
+    raw.includes('RIGHT FORWARD') ||
+    raw.includes('RIGHT-BACK') ||
+    raw.includes('RIGHT BACK')
+  ) {
     return 2;
   }
   // Inner-left roles (LCB, LDM, LCM, LCF)
-  if (raw.endsWith('-L') || raw.includes('LEFT')) {
+  if (raw.endsWith('-L') || raw === 'LCB' || raw === 'LDM' || raw === 'LCM' || raw === 'LCF' || raw.includes('LEFT')) {
     return -1;
   }
   // Inner-right roles (RCB, RDM, RCM, RCF)
-  if (raw.endsWith('-R') || raw.includes('RIGHT')) {
+  if (raw.endsWith('-R') || raw === 'RCB' || raw === 'RDM' || raw === 'RCM' || raw === 'RCF' || raw.includes('RIGHT')) {
     return 1;
   }
+  // Pure center roles (CF, ST, F, AM, CM, CD) MUST stay centered (0)
+  if (raw === 'F' || raw === 'CF' || raw === 'ST' || raw === 'AM' || raw === 'CAM' || raw === 'CD' || raw === 'CB') {
+    return 0;
+  }
   // Fallback to standard ESPN formationPlace shirt positions:
-  // 3=LB(-2), 6=LCB(-1), 5=RCB(+1), 2=RB(+2), 11=LW(-2), 7=RW(+2), 4=LCM(-0.5), 8=RCM(+0.5)
   if (p.formationPlace === 3 || p.formationPlace === 11) return -2;
   if (p.formationPlace === 6) return -1;
   if (p.formationPlace === 4) return -0.5;

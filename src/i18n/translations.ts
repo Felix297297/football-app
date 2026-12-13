@@ -329,6 +329,10 @@ export function normalizePositionCode(pos: string): DetailedPositionCode {
     p === 'CD' ||
     p === 'CD-L' ||
     p === 'CD-R' ||
+    p === 'CB-L' ||
+    p === 'CB-R' ||
+    p === 'LCB' ||
+    p === 'RCB' ||
     p.includes('CENTRE-BACK') ||
     p.includes('CENTER-BACK') ||
     p.includes('CENTER BACK') ||
@@ -340,6 +344,10 @@ export function normalizePositionCode(pos: string): DetailedPositionCode {
 
   if (
     p === 'DM' ||
+    p === 'DM-L' ||
+    p === 'DM-R' ||
+    p === 'LDM' ||
+    p === 'RDM' ||
     p === 'CDM' ||
     p === 'CDM-L' ||
     p === 'CDM-R' ||
@@ -347,12 +355,43 @@ export function normalizePositionCode(pos: string): DetailedPositionCode {
   ) {
     return 'CDM';
   }
-  if (p === 'AM-L' || p === 'LW' || p.includes('LEFT WING')) return 'LW';
-  if (p === 'AM-R' || p === 'RW' || p.includes('RIGHT WING')) return 'RW';
+  if (
+    p === 'AM-L' ||
+    p === 'LW' ||
+    p === 'LF' ||
+    p === 'F-L' ||
+    p === 'CF-L' ||
+    p === 'LCF' ||
+    p.includes('LEFT WING') ||
+    p.includes('LEFT FORWARD')
+  ) {
+    return 'LW';
+  }
+  if (
+    p === 'AM-R' ||
+    p === 'RW' ||
+    p === 'RF' ||
+    p === 'F-R' ||
+    p === 'CF-R' ||
+    p === 'RCF' ||
+    p.includes('RIGHT WING') ||
+    p.includes('RIGHT FORWARD')
+  ) {
+    return 'RW';
+  }
   if (p === 'AM' || p === 'CAM' || p.includes('ATTACKING MID')) return 'CAM';
   if (p === 'LM' || p.includes('LEFT MID')) return 'LM';
   if (p === 'RM' || p.includes('RIGHT MID')) return 'RM';
-  if (p === 'CM' || p === 'CM-L' || p === 'CM-R' || p.includes('CENTRAL MID')) return 'CM';
+  if (
+    p === 'CM' ||
+    p === 'CM-L' ||
+    p === 'CM-R' ||
+    p === 'LCM' ||
+    p === 'RCM' ||
+    p.includes('CENTRAL MID')
+  ) {
+    return 'CM';
+  }
   if (p === 'M' || p === 'MF' || p.includes('MIDFIELD')) return 'MF';
 
   if (p === 'SS' || p.includes('SECOND STRIK')) return 'SS';

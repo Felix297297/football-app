@@ -24,7 +24,6 @@ import {
   fetchLeagueNewsLive,
   fetchLeagueScoreboardQuick,
   fetchLeagueStandingsLive,
-  fetchLeagueTeamsLive,
   loadStaticSnapshots,
 } from './services/footballApi';
 import type {
@@ -40,11 +39,29 @@ import type {
 
 const LANG_KEY = 'pitchpulse_lang_v1';
 const FAV_TEAMS_KEY = 'pitchpulse_fav_teams_v1';
+const LEAGUE_KEY = 'pitchpulse_league_v1';
+const TAB_KEY = 'pitchpulse_tab_v1';
 
 function loadSavedLang(): Lang {
   const saved = localStorage.getItem(LANG_KEY);
   if (saved === 'zh-HK' || saved === 'en' || saved === 'ja') return saved;
   return 'zh-HK';
+}
+
+function loadSavedLeague(): string {
+  const saved = localStorage.getItem(LEAGUE_KEY);
+  if (saved && (saved === 'all' || saved === 'favorites' || LEAGUES.some((l) => l.code === saved))) {
+    return saved;
+  }
+  return 'all';
+}
+
+function loadSavedTab(): NavTab {
+  const saved = localStorage.getItem(TAB_KEY);
+  if (saved === 'matches' || saved === 'standings' || saved === 'teams' || saved === 'news' || saved === 'rules') {
+    return saved;
+  }
+  return 'matches';
 }
 
 function loadSavedFavorites(): FavoriteTeam[] {
@@ -76,7 +93,9 @@ function formatDateGroupHeader(iso: string, lang: Lang): string {
   const diffDays = Math.round((targetStart - todayStart) / 86400_000);
 
   const locale = lang === 'zh-HK' ? 'zh-HK' : lang === 'ja' ? 'ja-JP' : 'en-GB';
+  const sameYear = d.getFullYear() === now.getFullYear();
   const formatted = new Intl.DateTimeFormat(locale, {
+    ...(sameYear ? {} : { year: 'numeric' }),
     month: 'short',
     day: 'numeric',
     weekday: 'short',
@@ -99,10 +118,28 @@ function formatDateGroupHeader(iso: string, lang: Lang): string {
 
 export default function App() {
   const [lang, setLang] = useState<Lang>(loadSavedLang);
-  const [activeTab, setActiveTab] = useState<NavTab>('matches');
-  const [selectedLeague, setSelectedLeague] = useState<string>('eng.1');
+  const [activeTab, setActiveTabState] = useState<NavTab>(loadSavedTab);
+  const [selectedLeague, setSelectedLeagueState] = useState<string>(loadSavedLeague);
   const [matchFilter, setMatchFilter] = useState<'live' | 'upcoming' | 'finished'>('upcoming');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const setActiveTab = useCallback((next: NavTab) => {
+    setActiveTabState(next);
+    try {
+      localStorage.setItem(TAB_KEY, next);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const setSelectedLeague = useCallback((next: string) => {
+    setSelectedLeagueState(next);
+    try {
+      localStorage.setItem(LEAGUE_KEY, next);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const [matches, setMatches] = useState<MatchItem[]>([]);
   const [matchDetails, setMatchDetails] = useState<Record<string, MatchDetail>>({});
@@ -203,13 +240,10 @@ export default function App() {
 
       const isSingleLeague = selectedLeague !== 'all' && selectedLeague !== 'favorites';
 
-      const [matchResults, standingResults, teamResults, newsResults] = await Promise.all([
+      const [matchResults, standingResults, newsResults] = await Promise.all([
         Promise.allSettled(targetLeagues.map((code) => fetchLeagueScoreboardQuick(code))),
         isSingleLeague
           ? Promise.allSettled([fetchLeagueStandingsLive(selectedLeague)])
-          : Promise.resolve([]),
-        isSingleLeague
-          ? Promise.allSettled([fetchLeagueTeamsLive(selectedLeague)])
           : Promise.resolve([]),
         Promise.allSettled(targetLeagues.slice(0, 4).map((code) => fetchLeagueNewsLive(code))),
       ]);
@@ -234,14 +268,6 @@ export default function App() {
           [selectedLeague]:
             standingResults[0].status === 'fulfilled' ? standingResults[0].value : [],
         }));
-      }
-
-      if (isSingleLeague && teamResults[0]?.status === 'fulfilled') {
-        setTeams((prev) => {
-          const nextList = teamResults[0].status === 'fulfilled' ? teamResults[0].value : [];
-          if (!nextList.length) return prev;
-          return { ...prev, [selectedLeague]: nextList };
-        });
       }
 
       const freshNews: NewsArticle[] = [];
@@ -282,14 +308,14 @@ export default function App() {
     return () => clearInterval(timer);
   }, [refreshLive, hasLiveMatches]);
 
-  // Build W-D-L record lookup (e.g. "7-4-3") from standings for Apple Sports cards
+  // Build league-scoped W-D-L record lookup (e.g. "eng.1:382" -> "8-3-3") so Euro/World Cup/UCL never collide
   const teamRecords = useMemo(() => {
     const map: Record<string, string> = {};
-    for (const groups of Object.values(standings)) {
+    for (const [leagueCode, groups] of Object.entries(standings)) {
       for (const g of groups || []) {
         for (const row of g.rows || []) {
-          if (row.teamId && !map[row.teamId]) {
-            map[row.teamId] = `${row.won}-${row.drawn}-${row.lost}`;
+          if (row.teamId) {
+            map[`${leagueCode}:${row.teamId}`] = `${row.won}-${row.drawn}-${row.lost}`;
           }
         }
       }
@@ -682,8 +708,8 @@ export default function App() {
                             match={match}
                             lang={lang}
                             showLeagueTag={showLeagueTagOnCards}
-                            homeRecord={teamRecords[match.home.id]}
-                            awayRecord={teamRecords[match.away.id]}
+                            homeRecord={teamRecords[`${match.leagueCode}:${match.home.id}`]}
+                            awayRecord={teamRecords[`${match.leagueCode}:${match.away.id}`]}
                             onSelect={(m) => setSelectedMatchId(m.id)}
                           />
                         ))}
@@ -771,8 +797,8 @@ export default function App() {
         <MatchDetailModal
           match={selectedMatch}
           cachedDetail={matchDetails[selectedMatch.id]}
-          homeRecord={teamRecords[selectedMatch.home.id]}
-          awayRecord={teamRecords[selectedMatch.away.id]}
+          homeRecord={teamRecords[`${selectedMatch.leagueCode}:${selectedMatch.home.id}`]}
+          awayRecord={teamRecords[`${selectedMatch.leagueCode}:${selectedMatch.away.id}`]}
           favoriteIds={favoriteIds}
           onToggleFavorite={handleToggleFavorite}
           lang={lang}

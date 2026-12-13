@@ -13,6 +13,15 @@ interface StandingsViewProps {
   onSelectTeam: (leagueCode: string, teamId: string) => void;
 }
 
+function localizeGroupName(name: string, lang: Lang): string {
+  const m = name.match(/^Group\s+([A-Z0-9]+)$/i);
+  if (m) {
+    if (lang === 'zh-HK') return `${m[1]} 組`;
+    if (lang === 'ja') return `グループ${m[1]}`;
+  }
+  return name;
+}
+
 export function StandingsView({
   leagueCode,
   groups,
@@ -22,6 +31,8 @@ export function StandingsView({
   onSelectTeam,
 }: StandingsViewProps) {
   const league = getLeagueByCode(leagueCode);
+  const seasonHint =
+    leagueCode === 'uefa.euro' ? ' (2024)' : leagueCode === 'fifa.world' ? ' (2026)' : '';
 
   if (!groups || groups.length === 0) {
     return <div className="empty-state">{t(lang, 'noStandings')}</div>;
@@ -34,7 +45,8 @@ export function StandingsView({
           <div className="panel-header">
             <h2 className="panel-title">
               {league?.countryCode} {league?.name[lang] || leagueCode}
-              {groups.length > 1 ? ` · ${group.name}` : ''}
+              {seasonHint}
+              {groups.length > 1 ? ` · ${localizeGroupName(group.name, lang)}` : ''}
             </h2>
           </div>
 
@@ -58,10 +70,14 @@ export function StandingsView({
                   const isFav = favoriteIds?.has(row.teamId);
                   const barColor =
                     row.noteColor ||
-                    (row.rank <= 4
-                      ? '#10b981'
-                      : row.rank >= group.rows.length - 2 && group.rows.length >= 18
-                        ? '#ef4444'
+                    (group.rows.length >= 10
+                      ? row.rank <= 4
+                        ? '#10b981'
+                        : row.rank >= group.rows.length - 2 && group.rows.length >= 18
+                          ? '#ef4444'
+                          : 'transparent'
+                      : row.rank <= 2
+                        ? '#10b981'
                         : 'transparent');
                   return (
                     <tr
