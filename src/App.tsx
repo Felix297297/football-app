@@ -22,6 +22,7 @@ import { translateTeamName } from './i18n/teamNames';
 import { t } from './i18n/translations';
 import {
   fetchLeagueNewsLive,
+  fetchLeagueScoreboardByDate,
   fetchLeagueScoreboardQuick,
   fetchLeagueStandingsLive,
   loadStaticSnapshots,
@@ -142,6 +143,8 @@ export default function App() {
   }, []);
 
   const [matches, setMatches] = useState<MatchItem[]>([]);
+  const matchesRef = useRef<MatchItem[]>(matches);
+  matchesRef.current = matches;
   const [matchDetails, setMatchDetails] = useState<Record<string, MatchDetail>>({});
   const [standings, setStandings] = useState<Record<string, StandingGroup[]>>({});
   const [teams, setTeams] = useState<Record<string, TeamInfo[]>>({});
@@ -181,17 +184,51 @@ export default function App() {
     document.documentElement.lang = next;
   };
 
-  // Load static GitHub Actions snapshot on first paint, merging WITHOUT overwriting fresher live matches
+  // Load static GitHub Actions snapshot on first paint, then trigger overdue self-heal if needed
   useEffect(() => {
     loadStaticSnapshots().then((snap) => {
       if (snap.matches.length) {
         setMatches((prev) => {
           const map = new Map(snap.matches.map((m) => [m.id, m]));
           for (const liveMatch of prev) map.set(liveMatch.id, liveMatch);
-          return Array.from(map.values()).sort(
+          const merged = Array.from(map.values()).sort(
             (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
           );
+          matchesRef.current = merged;
+          return merged;
         });
+        // Immediately reconcile any overdue matches loaded from snapshot
+        const nowMs = Date.now();
+        const stalePairs = new Map<string, { code: string; ymd: string }>();
+        for (const m of snap.matches) {
+          if (m.status.state !== 'pre' && m.status.state !== 'in') continue;
+          const mMs = new Date(m.date).getTime();
+          if (Number.isNaN(mMs) || mMs > nowMs || nowMs - mMs > 5 * 86400_000) continue;
+          const d = new Date(mMs);
+          const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+          const key = `${m.leagueCode}:${ymd}`;
+          if (!stalePairs.has(key)) stalePairs.set(key, { code: m.leagueCode, ymd });
+        }
+        const pairs = Array.from(stalePairs.values()).slice(0, 12);
+        if (pairs.length > 0) {
+          Promise.allSettled(
+            pairs.map(({ code, ymd }) => fetchLeagueScoreboardByDate(code, ymd))
+          ).then((results) => {
+            const healed: MatchItem[] = [];
+            for (const r of results) {
+              if (r.status === 'fulfilled') healed.push(...r.value);
+            }
+            if (healed.length > 0) {
+              setMatches((prev) => {
+                const map = new Map(prev.map((m) => [m.id, m]));
+                for (const hm of healed) map.set(hm.id, hm);
+                return Array.from(map.values()).sort(
+                  (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+                );
+              });
+            }
+          });
+        }
       }
       if (Object.keys(snap.details).length) {
         setMatchDetails((prev) => ({ ...snap.details, ...prev }));
@@ -240,8 +277,30 @@ export default function App() {
 
       const isSingleLeague = selectedLeague !== 'all' && selectedLeague !== 'favorites';
 
-      const [matchResults, standingResults, newsResults] = await Promise.all([
+      // Self-heal overdue 'pre' or 'in' matches from yesterday / earlier today whose date already passed
+      const nowMs = Date.now();
+      const overduePairs = new Map<string, { code: string; ymd: string }>();
+      for (const m of matchesRef.current) {
+        if (m.status.state !== 'pre' && m.status.state !== 'in') continue;
+        const mMs = new Date(m.date).getTime();
+        if (Number.isNaN(mMs) || mMs > nowMs) continue;
+        // Only check matches within the past 5 days
+        if (nowMs - mMs > 5 * 86400_000) continue;
+        if (isSingleLeague && m.leagueCode !== selectedLeague) continue;
+        const d = new Date(mMs);
+        const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+        const key = `${m.leagueCode}:${ymd}`;
+        if (!overduePairs.has(key)) {
+          overduePairs.set(key, { code: m.leagueCode, ymd });
+        }
+      }
+      const overdueChecks = Array.from(overduePairs.values()).slice(0, 10);
+
+      const [matchResults, overdueResults, standingResults, newsResults] = await Promise.all([
         Promise.allSettled(targetLeagues.map((code) => fetchLeagueScoreboardQuick(code))),
+        Promise.allSettled(
+          overdueChecks.map(({ code, ymd }) => fetchLeagueScoreboardByDate(code, ymd))
+        ),
         isSingleLeague
           ? Promise.allSettled([fetchLeagueStandingsLive(selectedLeague)])
           : Promise.resolve([]),
@@ -249,7 +308,7 @@ export default function App() {
       ]);
 
       const fetchedMatches: MatchItem[] = [];
-      for (const r of matchResults) {
+      for (const r of [...matchResults, ...overdueResults]) {
         if (r.status === 'fulfilled') fetchedMatches.push(...r.value);
       }
       if (fetchedMatches.length > 0) {

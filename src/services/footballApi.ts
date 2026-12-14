@@ -276,6 +276,19 @@ export async function fetchLeagueScoreboardQuick(leagueCode: string): Promise<Ma
   return (data.events || []).map((ev: any) => normalizeMatch(ev, leagueCode)).filter(Boolean) as MatchItem[];
 }
 
+export async function fetchLeagueScoreboardByDate(
+  leagueCode: string,
+  ymd: string
+): Promise<MatchItem[]> {
+  const res = await fetch(
+    `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/scoreboard?dates=${ymd}&_t=${Date.now()}`
+  );
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (data.events || []).map((ev: any) => normalizeMatch(ev, leagueCode)).filter(Boolean) as MatchItem[];
+}
+
 export async function fetchLeagueMatchesLive(leagueCode: string): Promise<MatchItem[]> {
   const res = await fetch(
     `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/scoreboard?_t=${Date.now()}`

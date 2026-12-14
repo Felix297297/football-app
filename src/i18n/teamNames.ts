@@ -297,6 +297,9 @@ const TEAM_DICTIONARY: Record<string, { hk: string; ja: string }> = {
   'real oviedo': { hk: '奧維多', ja: 'レアル・オビエド' },
   'elche': { hk: '艾爾切', ja: 'エルチェ' },
   'levante': { hk: '利雲特', ja: 'レバンテ' },
+  'deportivo': { hk: '拉科魯尼亞', ja: 'デポルティーボ' },
+  'deportivo la coruna': { hk: '拉科魯尼亞', ja: 'デポルティーボ' },
+  'deportivo de la coruña': { hk: '拉科魯尼亞', ja: 'デポルティーボ' },
 };
 
 export function translateTeamName(englishName: string, lang: Lang): string {
