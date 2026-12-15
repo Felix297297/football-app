@@ -14,7 +14,13 @@ import {
   getCachedPlayerMeta,
   subscribePlayerMeta,
 } from '../services/playerEnrichment';
-import type { FavoriteTeam, Lang, SquadPlayer, TeamInfo } from '../types/football';
+import type {
+  FavoriteTeam,
+  Lang,
+  SelectedPlayerSeed,
+  SquadPlayer,
+  TeamInfo,
+} from '../types/football';
 import { PlayerAvatar } from './PlayerAvatar';
 
 interface TeamsViewProps {
@@ -25,6 +31,7 @@ interface TeamsViewProps {
   favoriteIds?: Set<string>;
   onToggleFavorite?: (team: FavoriteTeam) => void;
   onSelectTeamId: (teamId: string) => void;
+  onSelectPlayer: (player: SelectedPlayerSeed) => void;
 }
 
 type SquadGroupKey = 'GK' | 'CB' | 'FB' | 'CDM' | 'CM' | 'CAM' | 'Winger' | 'FW';
@@ -49,6 +56,7 @@ export function TeamsView({
   favoriteIds,
   onToggleFavorite,
   onSelectTeamId,
+  onSelectPlayer,
 }: TeamsViewProps) {
   const [rosterCache, setRosterCache] = useState<Record<string, SquadPlayer[]>>({});
   const [metaVersion, setMetaVersion] = useState(0);
@@ -243,7 +251,24 @@ export function TeamsView({
                       const displayName = translatePlayerName(p.name, lang);
                       const natLabel = translateNationality(p.nationality, lang);
                       return (
-                        <div key={p.id || p.name} className="player-card">
+                        <button
+                          type="button"
+                          key={p.id || p.name}
+                          className="player-card clickable"
+                          onClick={() =>
+                            onSelectPlayer({
+                              id: p.id,
+                              name: p.name,
+                              jersey: p.jersey,
+                              position: p.effectivePos,
+                              headshot: p.headshot,
+                              teamName: activeTeam?.name,
+                              teamLogo: activeTeam?.logo,
+                              age: p.age,
+                              nationality: p.nationality,
+                            })
+                          }
+                        >
                           <PlayerAvatar
                             id={p.id}
                             englishName={p.name}
@@ -253,7 +278,7 @@ export function TeamsView({
                             size={44}
                             accentColor="#34d399"
                           />
-                          <div style={{ minWidth: 0 }}>
+                          <div style={{ minWidth: 0, textAlign: 'left' }}>
                             <div
                               style={{
                                 fontWeight: 700,
@@ -279,7 +304,7 @@ export function TeamsView({
                               {natLabel ? ` · ${natLabel}` : ''}
                             </div>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>

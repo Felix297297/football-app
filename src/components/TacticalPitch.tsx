@@ -8,13 +8,20 @@ import {
   getCachedPlayerMeta,
   subscribePlayerMeta,
 } from '../services/playerEnrichment';
-import type { Lang, LineupPlayer, MatchItem, TeamLineup } from '../types/football';
+import type {
+  Lang,
+  LineupPlayer,
+  MatchItem,
+  SelectedPlayerSeed,
+  TeamLineup,
+} from '../types/football';
 import { PlayerAvatar } from './PlayerAvatar';
 
 interface TacticalPitchProps {
   match: MatchItem;
   rosters: TeamLineup[];
   lang: Lang;
+  onSelectPlayer?: (player: SelectedPlayerSeed) => void;
 }
 
 function getDepthScore(p: LineupPlayer): number {
@@ -132,7 +139,7 @@ function buildFormationRows(starters: LineupPlayer[], formation: string): Lineup
   return rows.reverse();
 }
 
-export function TacticalPitch({ match, rosters, lang }: TacticalPitchProps) {
+export function TacticalPitch({ match, rosters, lang, onSelectPlayer }: TacticalPitchProps) {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [, setMetaTick] = useState(0);
   const activeRoster = rosters[selectedIdx] || rosters[0];
@@ -231,7 +238,22 @@ export function TacticalPitch({ match, rosters, lang }: TacticalPitchProps) {
                 const posLabel = translatePosition(finePos, lang);
                 const isGk = normalizePositionCode(finePos) === 'GK';
                 return (
-                  <div key={player.id || player.name} className="pitch-player-node">
+                  <button
+                    type="button"
+                    key={player.id || player.name}
+                    className="pitch-player-node clickable"
+                    onClick={() =>
+                      onSelectPlayer?.({
+                        id: player.id,
+                        name: player.name,
+                        jersey: player.jersey,
+                        position: finePos,
+                        headshot: player.headshot,
+                        teamName: activeRoster.teamName,
+                        teamLogo: activeLogo,
+                      })
+                    }
+                  >
                     <div className="pitch-avatar-wrap">
                       <PlayerAvatar
                         id={player.id}
@@ -257,7 +279,7 @@ export function TacticalPitch({ match, rosters, lang }: TacticalPitchProps) {
                       {isGk ? `🧤 ${posLabel}` : posLabel}
                       {player.jersey ? ` · ${player.jersey}` : ''}
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -284,7 +306,22 @@ export function TacticalPitch({ match, rosters, lang }: TacticalPitchProps) {
               getCachedPlayerMeta(p.name)?.position ||
               p.position;
             return (
-              <div key={p.id || p.name} className="pitch-bench-item">
+              <button
+                type="button"
+                key={p.id || p.name}
+                className="pitch-bench-item clickable"
+                onClick={() =>
+                  onSelectPlayer?.({
+                    id: p.id,
+                    name: p.name,
+                    jersey: p.jersey,
+                    position: subPos,
+                    headshot: p.headshot,
+                    teamName: activeRoster.teamName,
+                    teamLogo: activeLogo,
+                  })
+                }
+              >
                 <PlayerAvatar
                   id={p.id}
                   englishName={p.name}
@@ -295,7 +332,7 @@ export function TacticalPitch({ match, rosters, lang }: TacticalPitchProps) {
                   accentColor={circleBg}
                   circleBg={`${circleBg}cc`}
                 />
-                <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                   <div style={{ fontSize: '0.84rem', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {displayName}
                   </div>
@@ -308,7 +345,7 @@ export function TacticalPitch({ match, rosters, lang }: TacticalPitchProps) {
                     )}
                   </div>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>

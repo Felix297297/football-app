@@ -1,10 +1,14 @@
 import type {
   ApiSettings,
   KeyMatchEvent,
+  LeaderEntry,
+  LeagueLeaders,
   LineupPlayer,
   MatchDetail,
   MatchItem,
   NewsArticle,
+  PlayerCompetitionSplit,
+  PlayerProfile,
   SquadPlayer,
   StandingGroup,
   TeamInfo,
@@ -195,22 +199,25 @@ export interface SnapshotBundle {
   details: Record<string, MatchDetail>;
   standings: Record<string, StandingGroup[]>;
   teams: Record<string, TeamInfo[]>;
+  leaders: Record<string, LeagueLeaders>;
   news: NewsArticle[];
 }
 
 export async function loadStaticSnapshots(): Promise<SnapshotBundle> {
   const v = Date.now();
-  const [mRes, sRes, tRes, nRes] = await Promise.allSettled([
+  const [mRes, sRes, tRes, nRes, lRes] = await Promise.allSettled([
     fetch(`./data/matches.json?v=${v}`).then((r) => (r.ok ? r.json() : null)),
     fetch(`./data/standings.json?v=${v}`).then((r) => (r.ok ? r.json() : null)),
     fetch(`./data/teams.json?v=${v}`).then((r) => (r.ok ? r.json() : null)),
     fetch(`./data/news.json?v=${v}`).then((r) => (r.ok ? r.json() : null)),
+    fetch(`./data/leaders.json?v=${v}`).then((r) => (r.ok ? r.json() : null)),
   ]);
 
   const mVal = mRes.status === 'fulfilled' ? mRes.value : null;
   const sVal = sRes.status === 'fulfilled' ? sRes.value : null;
   const tVal = tRes.status === 'fulfilled' ? tRes.value : null;
   const nVal = nRes.status === 'fulfilled' ? nRes.value : null;
+  const lVal = lRes.status === 'fulfilled' ? lRes.value : null;
 
   return {
     updatedAt: mVal?.updatedAt || sVal?.updatedAt || null,
@@ -218,6 +225,7 @@ export async function loadStaticSnapshots(): Promise<SnapshotBundle> {
     details: mVal?.details || {},
     standings: sVal?.leagues || {},
     teams: tVal?.leagues || {},
+    leaders: lVal?.leagues || {},
     news: nVal?.articles || [],
   };
 }
@@ -403,4 +411,125 @@ export async function fetchLeagueNewsLive(leagueCode: string): Promise<NewsArtic
     source: 'ESPN FC',
     leagueCode,
   }));
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function normalizeLeagueLeaders(statsJson: any, leagueCode: string): LeagueLeaders {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const cats: any[] = statsJson?.stats || [];
+  const parseList = (catName: string): LeaderEntry[] => {
+    const cat = cats.find((c) => c.name === catName);
+    if (!cat || !Array.isArray(cat.leaders)) return [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return cat.leaders.slice(0, 35).map((item: any, idx: number) => {
+      const ath = item.athlete || {};
+      const team = ath.team || {};
+      const shortVal = String(item.shortDisplayValue || item.displayValue || '');
+      const mMatch = shortVal.match(/(?:Matches|M):\s*(\d+)/i);
+      const gMatch = shortVal.match(/(?:Goals|G):\s*(\d+)/i);
+      const aMatch = shortVal.match(/(?:Assists|A):\s*(\d+)/i);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const statsArr: any[] = Array.isArray(ath.statistics) ? ath.statistics : [];
+      const findStat = (name: string): number | null => {
+        const found = statsArr.find((s) => s.name === name);
+        return found?.value != null ? Number(found.value) : null;
+      };
+      const matches = findStat('appearances') ?? (mMatch ? Number(mMatch[1]) : 0);
+      const goals =
+        findStat('totalGoals') ??
+        (gMatch ? Number(gMatch[1]) : catName === 'goalsLeaders' ? Number(item.value ?? 0) : 0);
+      const assists =
+        findStat('goalAssists') ??
+        (aMatch ? Number(aMatch[1]) : catName === 'assistsLeaders' ? Number(item.value ?? 0) : 0);
+
+      return {
+        rank: idx + 1,
+        playerId: String(ath.id || ''),
+        playerName: ath.displayName || ath.shortName || 'Unknown',
+        teamId: String(team.id || ''),
+        teamName: team.displayName || team.name || '',
+        teamLogo: team.logos?.[0]?.href || team.logo || '',
+        leagueCode,
+        matches,
+        goals,
+        assists,
+        value: Number(item.value ?? (catName === 'goalsLeaders' ? goals : assists)),
+      };
+    });
+  };
+
+  return {
+    goals: parseList('goalsLeaders'),
+    assists: parseList('assistsLeaders'),
+  };
+}
+
+export async function fetchLeagueLeadersLive(leagueCode: string): Promise<LeagueLeaders> {
+  const res = await fetch(
+    `https://site.web.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/statistics?_t=${Date.now()}`
+  );
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  return normalizeLeagueLeaders(data, leagueCode);
+}
+
+const playerProfileCache = new Map<string, PlayerProfile>();
+
+export async function fetchPlayerProfileLive(playerId: string): Promise<PlayerProfile> {
+  const cached = playerProfileCache.get(playerId);
+  if (cached) return cached;
+
+  const [ovRes, bioRes] = await Promise.allSettled([
+    fetch(`https://site.web.api.espn.com/apis/common/v3/sports/soccer/athletes/${playerId}/overview`).then((r) =>
+      r.ok ? r.json() : null
+    ),
+    fetch(`https://site.web.api.espn.com/apis/common/v3/sports/soccer/athletes/${playerId}`).then((r) =>
+      r.ok ? r.json() : null
+    ),
+  ]);
+
+  const ov = ovRes.status === 'fulfilled' ? ovRes.value : null;
+  const bio = bioRes.status === 'fulfilled' ? bioRes.value?.athlete : null;
+
+  const statNames: string[] = ov?.statistics?.names || [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rawSplits: any[] = ov?.statistics?.splits || [];
+  const isGoalkeeper =
+    statNames.includes('saves') ||
+    statNames.includes('cleanSheet') ||
+    /goal/i.test(String(bio?.position?.displayName || ''));
+
+  const splits: PlayerCompetitionSplit[] = rawSplits.map((sp) => {
+    const statsMap: Record<string, number> = {};
+    const vals: string[] = sp.stats || [];
+    statNames.forEach((n, i) => {
+      const parsed = Number(vals[i]);
+      statsMap[n] = Number.isFinite(parsed) ? parsed : 0;
+    });
+    return {
+      competition: sp.displayName || sp.leagueSlug || '',
+      leagueSlug: sp.leagueSlug || '',
+      stats: statsMap,
+    };
+  });
+
+  const profile: PlayerProfile = {
+    id: playerId,
+    name: bio?.displayName || bio?.fullName || '',
+    jersey: bio?.jersey || undefined,
+    position: bio?.position?.displayName || bio?.position?.abbreviation || undefined,
+    teamName: bio?.team?.displayName || undefined,
+    teamLogo: bio?.team?.logos?.[0]?.href || undefined,
+    age: bio?.age != null ? Number(bio.age) : undefined,
+    height: bio?.displayHeight || undefined,
+    weight: bio?.displayWeight || undefined,
+    nationality: bio?.citizenship || undefined,
+    isGoalkeeper,
+    splits,
+  };
+
+  if (profile.splits.length > 0 || profile.name) {
+    playerProfileCache.set(playerId, profile);
+  }
+  return profile;
 }

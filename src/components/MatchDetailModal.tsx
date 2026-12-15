@@ -4,7 +4,13 @@ import { translateEventText, translateEventType, translateStatLabel } from '../i
 import { translateTeamName } from '../i18n/teamNames';
 import { t } from '../i18n/translations';
 import { fetchMatchDetailLive } from '../services/footballApi';
-import type { FavoriteTeam, Lang, MatchDetail, MatchItem } from '../types/football';
+import type {
+  FavoriteTeam,
+  Lang,
+  MatchDetail,
+  MatchItem,
+  SelectedPlayerSeed,
+} from '../types/football';
 import { localizeMatchStatusDetail } from './MatchCard';
 import { TacticalPitch } from './TacticalPitch';
 
@@ -15,6 +21,7 @@ interface MatchDetailModalProps {
   awayRecord?: string;
   favoriteIds?: Set<string>;
   onToggleFavorite?: (team: FavoriteTeam) => void;
+  onSelectPlayer?: (player: SelectedPlayerSeed) => void;
   lang: Lang;
   onClose: () => void;
   onDetailLoaded: (matchId: string, detail: MatchDetail) => void;
@@ -50,6 +57,7 @@ export function MatchDetailModal({
   awayRecord,
   favoriteIds,
   onToggleFavorite,
+  onSelectPlayer,
   lang,
   onClose,
   onDetailLoaded,
@@ -237,7 +245,12 @@ export function MatchDetailModal({
             </div>
           ) : tab === 'lineups' ? (
             detail?.rosters?.length ? (
-              <TacticalPitch match={match} rosters={detail.rosters} lang={lang} />
+              <TacticalPitch
+                match={match}
+                rosters={detail.rosters}
+                lang={lang}
+                onSelectPlayer={onSelectPlayer}
+              />
             ) : (
               <div className="empty-state">{t(lang, 'lineupPending')}</div>
             )

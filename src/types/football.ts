@@ -2,7 +2,7 @@ export type Lang = 'zh-HK' | 'en' | 'ja';
 
 export type LeagueCategory = 'top5' | 'uefa' | 'intl';
 
-export type NavTab = 'matches' | 'standings' | 'teams' | 'news' | 'rules';
+export type NavTab = 'matches' | 'standings' | 'leaders' | 'teams' | 'news' | 'rules';
 
 export interface LeagueConfig {
   code: string;
@@ -158,6 +158,58 @@ export interface FavoriteTeam {
   name: string;
   logo: string;
   leagueCode: string;
+}
+
+export interface LeaderEntry {
+  rank: number;
+  playerId: string;
+  playerName: string;
+  teamId: string;
+  teamName: string;
+  teamLogo: string;
+  leagueCode: string;
+  matches: number;
+  goals: number;
+  assists: number;
+  value: number;
+}
+
+export interface LeagueLeaders {
+  goals: LeaderEntry[];
+  assists: LeaderEntry[];
+}
+
+export interface PlayerCompetitionSplit {
+  competition: string;
+  leagueSlug: string;
+  stats: Record<string, number>;
+}
+
+export interface PlayerProfile {
+  id: string;
+  name: string;
+  jersey?: string;
+  position?: string;
+  teamName?: string;
+  teamLogo?: string;
+  age?: number;
+  height?: string;
+  weight?: string;
+  nationality?: string;
+  isGoalkeeper: boolean;
+  splits: PlayerCompetitionSplit[];
+}
+
+export interface SelectedPlayerSeed {
+  id: string;
+  name: string;
+  jersey?: string;
+  position?: string;
+  headshot?: string;
+  teamName?: string;
+  teamLogo?: string;
+  age?: number;
+  nationality?: string;
 }
 
 export interface ApiSettings {

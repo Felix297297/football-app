@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
   BookOpen,
   CalendarDays,
   Newspaper,
@@ -11,9 +12,11 @@ import {
   Users,
 } from 'lucide-react';
 import { FavoriteTeamsModal } from './components/FavoriteTeamsModal';
+import { LeadersView } from './components/LeadersView';
 import { MatchCard } from './components/MatchCard';
 import { MatchDetailModal } from './components/MatchDetailModal';
 import { NewsView } from './components/NewsView';
+import { PlayerStatsModal } from './components/PlayerStatsModal';
 import { RulesView } from './components/RulesView';
 import { StandingsView } from './components/StandingsView';
 import { TeamsView } from './components/TeamsView';
@@ -21,6 +24,7 @@ import { LEAGUES } from './data/leagues';
 import { translateTeamName } from './i18n/teamNames';
 import { t } from './i18n/translations';
 import {
+  fetchLeagueLeadersLive,
   fetchLeagueNewsLive,
   fetchLeagueScoreboardByDate,
   fetchLeagueScoreboardQuick,
@@ -30,10 +34,12 @@ import {
 import type {
   FavoriteTeam,
   Lang,
+  LeagueLeaders,
   MatchDetail,
   MatchItem,
   NavTab,
   NewsArticle,
+  SelectedPlayerSeed,
   StandingGroup,
   TeamInfo,
 } from './types/football';
@@ -59,7 +65,14 @@ function loadSavedLeague(): string {
 
 function loadSavedTab(): NavTab {
   const saved = localStorage.getItem(TAB_KEY);
-  if (saved === 'matches' || saved === 'standings' || saved === 'teams' || saved === 'news' || saved === 'rules') {
+  if (
+    saved === 'matches' ||
+    saved === 'standings' ||
+    saved === 'leaders' ||
+    saved === 'teams' ||
+    saved === 'news' ||
+    saved === 'rules'
+  ) {
     return saved;
   }
   return 'matches';
@@ -148,6 +161,7 @@ export default function App() {
   const [matchDetails, setMatchDetails] = useState<Record<string, MatchDetail>>({});
   const [standings, setStandings] = useState<Record<string, StandingGroup[]>>({});
   const [teams, setTeams] = useState<Record<string, TeamInfo[]>>({});
+  const [leaders, setLeaders] = useState<Record<string, LeagueLeaders>>({});
   const [news, setNews] = useState<NewsArticle[]>([]);
 
   const [favorites, setFavorites] = useState<FavoriteTeam[]>(loadSavedFavorites);
@@ -157,6 +171,7 @@ export default function App() {
 
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
+  const [selectedPlayer, setSelectedPlayer] = useState<SelectedPlayerSeed | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const favoriteIds = useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
@@ -239,6 +254,9 @@ export default function App() {
       if (Object.keys(snap.teams).length) {
         setTeams((prev) => ({ ...snap.teams, ...prev }));
       }
+      if (Object.keys(snap.leaders).length) {
+        setLeaders((prev) => ({ ...snap.leaders, ...prev }));
+      }
       if (snap.news.length) {
         setNews((prev) => {
           const seen = new Set<string>();
@@ -296,16 +314,20 @@ export default function App() {
       }
       const overdueChecks = Array.from(overduePairs.values()).slice(0, 10);
 
-      const [matchResults, overdueResults, standingResults, newsResults] = await Promise.all([
-        Promise.allSettled(targetLeagues.map((code) => fetchLeagueScoreboardQuick(code))),
-        Promise.allSettled(
-          overdueChecks.map(({ code, ymd }) => fetchLeagueScoreboardByDate(code, ymd))
-        ),
-        isSingleLeague
-          ? Promise.allSettled([fetchLeagueStandingsLive(selectedLeague)])
-          : Promise.resolve([]),
-        Promise.allSettled(targetLeagues.slice(0, 4).map((code) => fetchLeagueNewsLive(code))),
-      ]);
+      const [matchResults, overdueResults, standingResults, leadersResults, newsResults] =
+        await Promise.all([
+          Promise.allSettled(targetLeagues.map((code) => fetchLeagueScoreboardQuick(code))),
+          Promise.allSettled(
+            overdueChecks.map(({ code, ymd }) => fetchLeagueScoreboardByDate(code, ymd))
+          ),
+          isSingleLeague
+            ? Promise.allSettled([fetchLeagueStandingsLive(selectedLeague)])
+            : Promise.resolve([]),
+          isSingleLeague
+            ? Promise.allSettled([fetchLeagueLeadersLive(selectedLeague)])
+            : Promise.resolve([]),
+          Promise.allSettled(targetLeagues.slice(0, 4).map((code) => fetchLeagueNewsLive(code))),
+        ]);
 
       const fetchedMatches: MatchItem[] = [];
       for (const r of [...matchResults, ...overdueResults]) {
@@ -327,6 +349,16 @@ export default function App() {
           [selectedLeague]:
             standingResults[0].status === 'fulfilled' ? standingResults[0].value : [],
         }));
+      }
+
+      if (isSingleLeague && leadersResults[0]?.status === 'fulfilled') {
+        const freshLeaders = leadersResults[0].value;
+        if (freshLeaders.goals.length || freshLeaders.assists.length) {
+          setLeaders((prev) => ({
+            ...prev,
+            [selectedLeague]: freshLeaders,
+          }));
+        }
       }
 
       const freshNews: NewsArticle[] = [];
@@ -518,6 +550,7 @@ export default function App() {
   const navItems: Array<{ id: NavTab; label: string; icon: typeof CalendarDays }> = [
     { id: 'matches', label: t(lang, 'navMatches'), icon: CalendarDays },
     { id: 'standings', label: t(lang, 'navStandings'), icon: Trophy },
+    { id: 'leaders', label: t(lang, 'navLeaders'), icon: Award },
     { id: 'teams', label: t(lang, 'navTeams'), icon: Users },
     { id: 'news', label: t(lang, 'navNews'), icon: Newspaper },
     { id: 'rules', label: t(lang, 'navRules'), icon: BookOpen },
@@ -807,6 +840,17 @@ export default function App() {
                 />
               ))}
 
+            {activeTab === 'leaders' && (
+              <LeadersView
+                selectedLeague={selectedLeague}
+                leadersByLeague={leaders}
+                favorites={favorites}
+                searchQuery={searchQuery}
+                lang={lang}
+                onSelectPlayer={setSelectedPlayer}
+              />
+            )}
+
             {activeTab === 'teams' && (
               <TeamsView
                 leagueCode={effectiveLeagueForTable}
@@ -820,6 +864,7 @@ export default function App() {
                 favoriteIds={favoriteIds}
                 onToggleFavorite={handleToggleFavorite}
                 onSelectTeamId={setSelectedTeamId}
+                onSelectPlayer={setSelectedPlayer}
               />
             )}
 
@@ -860,11 +905,20 @@ export default function App() {
           awayRecord={teamRecords[`${selectedMatch.leagueCode}:${selectedMatch.away.id}`]}
           favoriteIds={favoriteIds}
           onToggleFavorite={handleToggleFavorite}
+          onSelectPlayer={setSelectedPlayer}
           lang={lang}
           onClose={() => setSelectedMatchId(null)}
           onDetailLoaded={(id, detail) =>
             setMatchDetails((prev) => ({ ...prev, [id]: detail }))
           }
+        />
+      )}
+
+      {selectedPlayer && (
+        <PlayerStatsModal
+          seed={selectedPlayer}
+          lang={lang}
+          onClose={() => setSelectedPlayer(null)}
         />
       )}
 

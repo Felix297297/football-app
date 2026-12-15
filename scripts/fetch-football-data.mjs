@@ -314,6 +314,53 @@ function normalizeTeams(teamsJson) {
   });
 }
 
+function normalizeLeaders(statsJson, leagueCode) {
+  const cats = statsJson?.stats || [];
+  const parseList = (catName) => {
+    const cat = cats.find((c) => c.name === catName);
+    if (!cat || !Array.isArray(cat.leaders)) return [];
+    return cat.leaders.slice(0, 35).map((item, idx) => {
+      const ath = item.athlete || {};
+      const team = ath.team || {};
+      const shortVal = String(item.shortDisplayValue || item.displayValue || '');
+      const mMatch = shortVal.match(/(?:Matches|M):\s*(\d+)/i);
+      const gMatch = shortVal.match(/(?:Goals|G):\s*(\d+)/i);
+      const aMatch = shortVal.match(/(?:Assists|A):\s*(\d+)/i);
+      const statsArr = Array.isArray(ath.statistics) ? ath.statistics : [];
+      const findStat = (name) => {
+        const found = statsArr.find((s) => s.name === name);
+        return found?.value != null ? Number(found.value) : null;
+      };
+      const matches = findStat('appearances') ?? (mMatch ? Number(mMatch[1]) : 0);
+      const goals =
+        findStat('totalGoals') ??
+        (gMatch ? Number(gMatch[1]) : catName === 'goalsLeaders' ? Number(item.value ?? 0) : 0);
+      const assists =
+        findStat('goalAssists') ??
+        (aMatch ? Number(aMatch[1]) : catName === 'assistsLeaders' ? Number(item.value ?? 0) : 0);
+
+      return {
+        rank: idx + 1,
+        playerId: String(ath.id || ''),
+        playerName: ath.displayName || ath.shortName || 'Unknown',
+        teamId: String(team.id || ''),
+        teamName: team.displayName || team.name || '',
+        teamLogo: team.logos?.[0]?.href || team.logo || '',
+        leagueCode,
+        matches,
+        goals,
+        assists,
+        value: Number(item.value ?? (catName === 'goalsLeaders' ? goals : assists)),
+      };
+    });
+  };
+
+  return {
+    goals: parseList('goalsLeaders'),
+    assists: parseList('assistsLeaders'),
+  };
+}
+
 function normalizeEspnNews(newsJson, leagueCode) {
   const articles = newsJson.articles || [];
   return articles.slice(0, 12).map((a, idx) => ({
@@ -375,15 +422,17 @@ async function main() {
   const matchDetails = {};
   const standingsByLeague = {};
   const teamsByLeague = {};
+  const leadersByLeague = {};
   const newsPool = [];
 
   for (const league of LEAGUES) {
     console.log(`[PitchPulse] Fetching ${league.code} (${league.name})...`);
-    const [sbRes, stRes, tmRes, nwRes] = await Promise.allSettled([
+    const [sbRes, stRes, tmRes, nwRes, ldRes] = await Promise.allSettled([
       fetchLeagueScoreboardWindow(league.code),
       fetchJson(`https://site.api.espn.com/apis/v2/sports/soccer/${league.code}/standings`),
       fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${league.code}/teams`),
       fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${league.code}/news`),
+      fetchJson(`https://site.web.api.espn.com/apis/site/v2/sports/soccer/${league.code}/statistics`),
     ]);
 
     if (sbRes.status === 'fulfilled') {
@@ -426,6 +475,13 @@ async function main() {
     if (nwRes.status === 'fulfilled') {
       newsPool.push(...normalizeEspnNews(nwRes.value, league.code));
     }
+
+    if (ldRes.status === 'fulfilled') {
+      const normalized = normalizeLeaders(ldRes.value, league.code);
+      if (normalized.goals.length || normalized.assists.length) {
+        leadersByLeague[league.code] = normalized;
+      }
+    }
   }
 
   // Fetch BBC Sport Football RSS
@@ -458,6 +514,7 @@ async function main() {
       matches: allMatches.length,
       matchDetails: Object.keys(matchDetails).length,
       standingsLeagues: Object.keys(standingsByLeague).length,
+      leadersLeagues: Object.keys(leadersByLeague).length,
       teams: Object.values(teamsByLeague).reduce((s, arr) => s + arr.length, 0),
       news: dedupedNews.length,
     },
@@ -468,6 +525,7 @@ async function main() {
     fs.writeFile(path.join(OUT_DIR, 'matches.json'), JSON.stringify({ updatedAt, matches: allMatches, details: matchDetails })),
     fs.writeFile(path.join(OUT_DIR, 'standings.json'), JSON.stringify({ updatedAt, leagues: standingsByLeague })),
     fs.writeFile(path.join(OUT_DIR, 'teams.json'), JSON.stringify({ updatedAt, leagues: teamsByLeague })),
+    fs.writeFile(path.join(OUT_DIR, 'leaders.json'), JSON.stringify({ updatedAt, leagues: leadersByLeague })),
     fs.writeFile(path.join(OUT_DIR, 'news.json'), JSON.stringify({ updatedAt, articles: dedupedNews.slice(0, 120) })),
   ]);
 
