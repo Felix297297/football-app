@@ -174,9 +174,25 @@ export interface LeaderEntry {
   value: number;
 }
 
+export interface GoalkeeperLeaderEntry {
+  playerId: string;
+  playerName: string;
+  teamId: string;
+  teamName: string;
+  teamLogo: string;
+  leagueCode: string;
+  matches: number;
+  saves: number;
+  goalsConceded: number;
+  cleanSheets: number;
+  savePct: number;
+  goalsPrevented: number;
+}
+
 export interface LeagueLeaders {
   goals: LeaderEntry[];
   assists: LeaderEntry[];
+  goalkeepers?: GoalkeeperLeaderEntry[];
 }
 
 export interface PlayerCompetitionSplit {

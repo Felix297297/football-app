@@ -136,11 +136,27 @@ export function PlayerStatsModal({ seed, lang, onClose }: PlayerStatsModalProps)
   const statTiles = useMemo(() => {
     const s = aggregatedStats;
     if (isGK) {
+      const starts = s.starts ?? 0;
+      const saves = s.saves ?? 0;
+      const conceded = s.goalsConceded ?? 0;
+      const faced = saves + conceded;
+      const savePct = faced > 0 ? `${((saves / faced) * 100).toFixed(1)}%` : '-';
+      const gp = faced > 0 ? Number((faced * 0.31 - conceded).toFixed(1)) : 0;
+      const gpStr = faced > 0 ? `${gp > 0 ? '+' : ''}${gp.toFixed(1)}` : '-';
+      const gaPerMatch = starts > 0 ? (conceded / starts).toFixed(2) : '-';
+
       return [
-        { label: t(lang, 'statStarts'), value: s.starts ?? 0, accent: '#f8fafc' },
+        { label: t(lang, 'statStarts'), value: starts, accent: '#f8fafc' },
+        { label: t(lang, 'statSaves'), value: saves, accent: '#38bdf8' },
         { label: t(lang, 'statCleanSheets'), value: s.cleanSheet ?? 0, accent: '#34d399' },
-        { label: t(lang, 'statSaves'), value: s.saves ?? 0, accent: '#38bdf8' },
-        { label: t(lang, 'statGoalsConceded'), value: s.goalsConceded ?? 0, accent: '#f87171' },
+        { label: t(lang, 'statSavePct'), value: savePct, accent: '#6ee7b7' },
+        {
+          label: t(lang, 'statGoalsPrevented'),
+          value: gpStr,
+          accent: gp >= 0 ? '#34d399' : '#f87171',
+        },
+        { label: t(lang, 'statGoalsConceded'), value: conceded, accent: '#f87171' },
+        { label: t(lang, 'statGAPerMatch'), value: gaPerMatch, accent: '#cbd5e1' },
         { label: t(lang, 'statYellow'), value: s.yellowCards ?? 0, accent: '#facc15' },
         { label: t(lang, 'statRed'), value: s.redCards ?? 0, accent: '#ef4444' },
       ];

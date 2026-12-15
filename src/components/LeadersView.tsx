@@ -7,6 +7,7 @@ import { t } from '../i18n/translations';
 import { batchEnrichPlayers, subscribePlayerMeta } from '../services/playerEnrichment';
 import type {
   FavoriteTeam,
+  GoalkeeperLeaderEntry,
   Lang,
   LeaderEntry,
   LeagueLeaders,
@@ -23,12 +24,28 @@ interface LeadersViewProps {
   onSelectPlayer: (player: SelectedPlayerSeed) => void;
 }
 
-type LeaderBoardTab = 'goals' | 'assists' | 'ga' | 'efficiency';
+type LeaderBoardTab =
+  | 'goals'
+  | 'assists'
+  | 'ga'
+  | 'efficiency'
+  | 'saves'
+  | 'goalsPrevented'
+  | 'cleanSheets'
+  | 'savePct';
 
 const TOP5_CODES = ['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1'];
 
+function isGkTab(tab: LeaderBoardTab): boolean {
+  return (
+    tab === 'saves' ||
+    tab === 'goalsPrevented' ||
+    tab === 'cleanSheets' ||
+    tab === 'savePct'
+  );
+}
+
 function mergeCombinedEntries(entries: LeaderEntry[]): LeaderEntry[] {
-  // Merge a player's goals + assists within the same league so G+A is exact
   const map = new Map<string, LeaderEntry>();
   for (const e of entries) {
     const key = `${e.leagueCode}:${e.playerId}`;
@@ -64,13 +81,18 @@ export function LeadersView({
     [favorites]
   );
 
-  const rankedEntries = useMemo(() => {
-    const sourceCodes =
+  const sourceCodes = useMemo(
+    () =>
       selectedLeague === 'all'
         ? TOP5_CODES
         : selectedLeague === 'favorites'
           ? Object.keys(leadersByLeague)
-          : [selectedLeague];
+          : [selectedLeague],
+    [selectedLeague, leadersByLeague]
+  );
+
+  const rankedOutfield = useMemo(() => {
+    if (isGkTab(boardTab)) return [];
 
     const rawGoals: LeaderEntry[] = [];
     const rawAssists: LeaderEntry[] = [];
@@ -132,13 +154,74 @@ export function LeadersView({
     }
 
     return list.slice(0, 35);
-  }, [selectedLeague, leadersByLeague, boardTab, favIds, favNames, searchQuery, lang]);
+  }, [sourceCodes, selectedLeague, leadersByLeague, boardTab, favIds, favNames, searchQuery, lang]);
+
+  const rankedGoalkeepers = useMemo(() => {
+    if (!isGkTab(boardTab)) return [];
+
+    const rawGks: GoalkeeperLeaderEntry[] = [];
+    for (const code of sourceCodes) {
+      const ld = leadersByLeague[code];
+      if (!ld?.goalkeepers?.length) continue;
+      rawGks.push(...ld.goalkeepers);
+    }
+
+    let list = [...rawGks];
+    if (boardTab === 'saves') {
+      list = list
+        .filter((g) => g.saves > 0)
+        .sort((a, b) => b.saves - a.saves || b.savePct - a.savePct);
+    } else if (boardTab === 'goalsPrevented') {
+      list = list
+        .filter((g) => g.matches >= 3 && g.saves + g.goalsConceded >= 5)
+        .sort((a, b) => b.goalsPrevented - a.goalsPrevented || b.savePct - a.savePct);
+    } else if (boardTab === 'cleanSheets') {
+      list = list
+        .filter((g) => g.matches > 0)
+        .sort(
+          (a, b) =>
+            b.cleanSheets - a.cleanSheets ||
+            a.goalsConceded - b.goalsConceded ||
+            b.saves - a.saves
+        );
+    } else {
+      list = list
+        .filter((g) => g.matches >= 3 && g.saves + g.goalsConceded >= 8)
+        .sort((a, b) => b.savePct - a.savePct || b.saves - a.saves);
+    }
+
+    if (selectedLeague === 'favorites') {
+      list = list.filter(
+        (g) => favIds.has(g.teamId) || favNames.has(g.teamName.trim().toLowerCase())
+      );
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      list = list.filter((g) => {
+        const hay = [
+          g.playerName,
+          translatePlayerName(g.playerName, lang),
+          g.teamName,
+          translateTeamName(g.teamName, lang),
+        ]
+          .join(' ')
+          .toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    return list.slice(0, 35);
+  }, [sourceCodes, selectedLeague, leadersByLeague, boardTab, favIds, favNames, searchQuery, lang]);
 
   // Batch enrich portraits & HK/JA names for the visible leaderboard players
   useEffect(() => {
-    if (!rankedEntries.length) return;
-    batchEnrichPlayers(rankedEntries.map((e) => e.playerName));
-  }, [rankedEntries]);
+    const names = isGkTab(boardTab)
+      ? rankedGoalkeepers.map((g) => g.playerName)
+      : rankedOutfield.map((e) => e.playerName);
+    if (!names.length) return;
+    batchEnrichPlayers(names);
+  }, [boardTab, rankedOutfield, rankedGoalkeepers]);
 
   const activeLeague = getLeagueByCode(selectedLeague);
   const showLeagueBadge = selectedLeague === 'all' || selectedLeague === 'favorites';
@@ -148,9 +231,16 @@ export function LeadersView({
     { id: 'assists', label: t(lang, 'leadersAssists') },
     { id: 'ga', label: t(lang, 'leadersGA') },
     { id: 'efficiency', label: t(lang, 'leadersEfficiency') },
+    { id: 'saves', label: t(lang, 'leadersSaves') },
+    { id: 'goalsPrevented', label: t(lang, 'leadersGoalsPrevented') },
+    { id: 'cleanSheets', label: t(lang, 'leadersCleanSheets') },
+    { id: 'savePct', label: t(lang, 'leadersSavePct') },
   ];
 
-  const primaryColLabel =
+  const gkMode = isGkTab(boardTab);
+  const isEmpty = gkMode ? rankedGoalkeepers.length === 0 : rankedOutfield.length === 0;
+
+  const outfieldPrimaryLabel =
     boardTab === 'goals'
       ? t(lang, 'colGoals')
       : boardTab === 'assists'
@@ -158,6 +248,15 @@ export function LeadersView({
         : boardTab === 'ga'
           ? t(lang, 'colGA')
           : t(lang, 'colPerMatch');
+
+  const gkPrimaryLabel =
+    boardTab === 'saves'
+      ? t(lang, 'colSaves')
+      : boardTab === 'goalsPrevented'
+        ? t(lang, 'colGoalsPrevented')
+        : boardTab === 'cleanSheets'
+          ? t(lang, 'colCleanSheets')
+          : t(lang, 'colSavePct');
 
   return (
     <div>
@@ -173,7 +272,7 @@ export function LeadersView({
         ))}
       </div>
 
-      {rankedEntries.length === 0 ? (
+      {isEmpty ? (
         <div className="empty-state">
           <Award size={26} style={{ marginBottom: 8 }} />
           <div>{t(lang, 'noLeaders')}</div>
@@ -194,121 +293,253 @@ export function LeadersView({
           </div>
 
           <div className="table-wrap">
-            <table className="standings-table leaders-table">
-              <thead>
-                <tr>
-                  <th style={{ width: 46 }}>{t(lang, 'rank')}</th>
-                  <th>{t(lang, 'colPlayer')}</th>
-                  <th className="num">{t(lang, 'colMatches')}</th>
-                  {boardTab !== 'goals' && <th className="num">{t(lang, 'colGoals')}</th>}
-                  {boardTab !== 'assists' && <th className="num">{t(lang, 'colAssists')}</th>}
-                  <th className="num" style={{ color: '#34d399' }}>
-                    {primaryColLabel}
-                  </th>
-                  <th style={{ width: 26 }} />
-                </tr>
-              </thead>
-              <tbody>
-                {rankedEntries.map((entry, idx) => {
-                  const rank = idx + 1;
-                  const playerDisplay = translatePlayerName(entry.playerName, lang);
-                  const teamDisplay = translateTeamName(entry.teamName, lang);
-                  const entryLeague = getLeagueByCode(entry.leagueCode);
-                  const medal =
-                    rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : String(rank);
+            {gkMode ? (
+              <table className="standings-table leaders-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 46 }}>{t(lang, 'rank')}</th>
+                    <th>{t(lang, 'colPlayer')}</th>
+                    <th className="num">{t(lang, 'colMatches')}</th>
+                    {boardTab !== 'saves' && <th className="num">{t(lang, 'colSaves')}</th>}
+                    {boardTab !== 'cleanSheets' && (
+                      <th className="num">{t(lang, 'colCleanSheets')}</th>
+                    )}
+                    <th className="num">{t(lang, 'colGAAllowed')}</th>
+                    <th className="num" style={{ color: '#34d399' }}>
+                      {gkPrimaryLabel}
+                    </th>
+                    <th style={{ width: 26 }} />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rankedGoalkeepers.map((gk, idx) => {
+                    const rank = idx + 1;
+                    const playerDisplay = translatePlayerName(gk.playerName, lang);
+                    const teamDisplay = translateTeamName(gk.teamName, lang);
+                    const entryLeague = getLeagueByCode(gk.leagueCode);
+                    const medal =
+                      rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : String(rank);
 
-                  const primaryDisplay =
-                    boardTab === 'goals'
-                      ? entry.goals
-                      : boardTab === 'assists'
-                        ? entry.assists
-                        : boardTab === 'ga'
-                          ? entry.goals + entry.assists
-                          : (entry.goals / Math.max(1, entry.matches)).toFixed(2);
+                    const primaryDisplay =
+                      boardTab === 'saves'
+                        ? gk.saves
+                        : boardTab === 'goalsPrevented'
+                          ? `${gk.goalsPrevented > 0 ? '+' : ''}${gk.goalsPrevented.toFixed(1)}`
+                          : boardTab === 'cleanSheets'
+                            ? gk.cleanSheets
+                            : `${gk.savePct.toFixed(1)}%`;
 
-                  return (
-                    <tr
-                      key={`${entry.leagueCode}-${entry.playerId}-${idx}`}
-                      className="leader-row-clickable"
-                      onClick={() =>
-                        onSelectPlayer({
-                          id: entry.playerId,
-                          name: entry.playerName,
-                          teamName: entry.teamName,
-                          teamLogo: entry.teamLogo,
-                        })
-                      }
-                    >
-                      <td style={{ fontWeight: 800, fontSize: rank <= 3 ? '1.05rem' : '0.86rem' }}>
-                        {medal}
-                      </td>
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <PlayerAvatar
-                            id={entry.playerId}
-                            englishName={entry.playerName}
-                            displayName={playerDisplay}
-                            size={38}
-                            accentColor={rank === 1 ? '#facc15' : '#34d399'}
-                            hideJerseyBadge
-                          />
-                          <div style={{ minWidth: 0 }}>
-                            <div
-                              style={{
-                                fontWeight: 700,
-                                fontSize: '0.9rem',
-                                color: '#ffffff',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {playerDisplay}
-                            </div>
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 5,
-                                fontSize: '0.74rem',
-                                color: 'var(--text-secondary)',
-                                marginTop: 2,
-                              }}
-                            >
-                              {entry.teamLogo && (
-                                <img
-                                  src={entry.teamLogo}
-                                  alt={teamDisplay}
-                                  width={15}
-                                  height={15}
-                                  style={{ objectFit: 'contain' }}
-                                  loading="lazy"
-                                />
-                              )}
-                              <span>{teamDisplay}</span>
-                              {showLeagueBadge && entryLeague && (
-                                <span className="leader-league-tag">
-                                  {entryLeague.shortName[lang]}
-                                </span>
-                              )}
+                    const primaryColor =
+                      boardTab === 'goalsPrevented' && gk.goalsPrevented < 0
+                        ? '#f87171'
+                        : '#34d399';
+
+                    return (
+                      <tr
+                        key={`${gk.leagueCode}-${gk.playerId}-${idx}`}
+                        className="leader-row-clickable"
+                        onClick={() =>
+                          onSelectPlayer({
+                            id: gk.playerId,
+                            name: gk.playerName,
+                            position: 'GK',
+                            teamName: gk.teamName,
+                            teamLogo: gk.teamLogo,
+                          })
+                        }
+                      >
+                        <td
+                          style={{ fontWeight: 800, fontSize: rank <= 3 ? '1.05rem' : '0.86rem' }}
+                        >
+                          {medal}
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <PlayerAvatar
+                              id={gk.playerId}
+                              englishName={gk.playerName}
+                              displayName={playerDisplay}
+                              size={38}
+                              accentColor={rank === 1 ? '#facc15' : '#38bdf8'}
+                              hideJerseyBadge
+                            />
+                            <div style={{ minWidth: 0 }}>
+                              <div
+                                style={{
+                                  fontWeight: 700,
+                                  fontSize: '0.9rem',
+                                  color: '#ffffff',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {playerDisplay}
+                              </div>
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                  fontSize: '0.74rem',
+                                  color: 'var(--text-secondary)',
+                                  marginTop: 2,
+                                }}
+                              >
+                                {gk.teamLogo && (
+                                  <img
+                                    src={gk.teamLogo}
+                                    alt={teamDisplay}
+                                    width={15}
+                                    height={15}
+                                    style={{ objectFit: 'contain' }}
+                                    loading="lazy"
+                                  />
+                                )}
+                                <span>{teamDisplay}</span>
+                                {showLeagueBadge && entryLeague && (
+                                  <span className="leader-league-tag">
+                                    {entryLeague.shortName[lang]}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="num">{entry.matches}</td>
-                      {boardTab !== 'goals' && <td className="num">{entry.goals}</td>}
-                      {boardTab !== 'assists' && <td className="num">{entry.assists}</td>}
-                      <td className="pts" style={{ color: '#34d399', fontSize: '1.02rem' }}>
-                        {primaryDisplay}
-                      </td>
-                      <td>
-                        <ChevronRight size={15} color="var(--text-muted)" />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        </td>
+                        <td className="num">{gk.matches}</td>
+                        {boardTab !== 'saves' && <td className="num">{gk.saves}</td>}
+                        {boardTab !== 'cleanSheets' && <td className="num">{gk.cleanSheets}</td>}
+                        <td className="num">{gk.goalsConceded}</td>
+                        <td className="pts" style={{ color: primaryColor, fontSize: '1.02rem' }}>
+                          {primaryDisplay}
+                        </td>
+                        <td>
+                          <ChevronRight size={15} color="var(--text-muted)" />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : (
+              <table className="standings-table leaders-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 46 }}>{t(lang, 'rank')}</th>
+                    <th>{t(lang, 'colPlayer')}</th>
+                    <th className="num">{t(lang, 'colMatches')}</th>
+                    {boardTab !== 'goals' && <th className="num">{t(lang, 'colGoals')}</th>}
+                    {boardTab !== 'assists' && <th className="num">{t(lang, 'colAssists')}</th>}
+                    <th className="num" style={{ color: '#34d399' }}>
+                      {outfieldPrimaryLabel}
+                    </th>
+                    <th style={{ width: 26 }} />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rankedOutfield.map((entry, idx) => {
+                    const rank = idx + 1;
+                    const playerDisplay = translatePlayerName(entry.playerName, lang);
+                    const teamDisplay = translateTeamName(entry.teamName, lang);
+                    const entryLeague = getLeagueByCode(entry.leagueCode);
+                    const medal =
+                      rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : String(rank);
+
+                    const primaryDisplay =
+                      boardTab === 'goals'
+                        ? entry.goals
+                        : boardTab === 'assists'
+                          ? entry.assists
+                          : boardTab === 'ga'
+                            ? entry.goals + entry.assists
+                            : (entry.goals / Math.max(1, entry.matches)).toFixed(2);
+
+                    return (
+                      <tr
+                        key={`${entry.leagueCode}-${entry.playerId}-${idx}`}
+                        className="leader-row-clickable"
+                        onClick={() =>
+                          onSelectPlayer({
+                            id: entry.playerId,
+                            name: entry.playerName,
+                            teamName: entry.teamName,
+                            teamLogo: entry.teamLogo,
+                          })
+                        }
+                      >
+                        <td
+                          style={{ fontWeight: 800, fontSize: rank <= 3 ? '1.05rem' : '0.86rem' }}
+                        >
+                          {medal}
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <PlayerAvatar
+                              id={entry.playerId}
+                              englishName={entry.playerName}
+                              displayName={playerDisplay}
+                              size={38}
+                              accentColor={rank === 1 ? '#facc15' : '#34d399'}
+                              hideJerseyBadge
+                            />
+                            <div style={{ minWidth: 0 }}>
+                              <div
+                                style={{
+                                  fontWeight: 700,
+                                  fontSize: '0.9rem',
+                                  color: '#ffffff',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {playerDisplay}
+                              </div>
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                  fontSize: '0.74rem',
+                                  color: 'var(--text-secondary)',
+                                  marginTop: 2,
+                                }}
+                              >
+                                {entry.teamLogo && (
+                                  <img
+                                    src={entry.teamLogo}
+                                    alt={teamDisplay}
+                                    width={15}
+                                    height={15}
+                                    style={{ objectFit: 'contain' }}
+                                    loading="lazy"
+                                  />
+                                )}
+                                <span>{teamDisplay}</span>
+                                {showLeagueBadge && entryLeague && (
+                                  <span className="leader-league-tag">
+                                    {entryLeague.shortName[lang]}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="num">{entry.matches}</td>
+                        {boardTab !== 'goals' && <td className="num">{entry.goals}</td>}
+                        {boardTab !== 'assists' && <td className="num">{entry.assists}</td>}
+                        <td className="pts" style={{ color: '#34d399', fontSize: '1.02rem' }}>
+                          {primaryDisplay}
+                        </td>
+                        <td>
+                          <ChevronRight size={15} color="var(--text-muted)" />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
           </div>
         </section>
       )}

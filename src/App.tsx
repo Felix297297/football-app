@@ -356,7 +356,10 @@ export default function App() {
         if (freshLeaders.goals.length || freshLeaders.assists.length) {
           setLeaders((prev) => ({
             ...prev,
-            [selectedLeague]: freshLeaders,
+            [selectedLeague]: {
+              ...freshLeaders,
+              goalkeepers: prev[selectedLeague]?.goalkeepers,
+            },
           }));
         }
       }

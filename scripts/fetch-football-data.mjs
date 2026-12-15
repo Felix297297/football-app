@@ -314,6 +314,106 @@ function normalizeTeams(teamsJson) {
   });
 }
 
+async function fetchLeagueGoalkeeperLeaders(leagueCode, teams) {
+  if (!Array.isArray(teams) || !teams.length || leagueCode === 'fifa.friendly') return [];
+  const gks = [];
+
+  // Fetch team rosters in parallel batches of 14
+  for (let i = 0; i < teams.length; i += 14) {
+    const batch = teams.slice(i, i + 14);
+    const results = await Promise.allSettled(
+      batch.map(async (tm) => {
+        const d = await fetchJson(
+          `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/teams/${tm.id}/roster`,
+          12000
+        );
+        return { tm, athletes: d.athletes || [] };
+      })
+    );
+    for (const r of results) {
+      if (r.status !== 'fulfilled') continue;
+      const { tm, athletes } = r.value;
+      for (const a of athletes) {
+        const pos = String(a.position?.abbreviation || a.position?.name || '').toUpperCase();
+        if (pos !== 'G' && pos !== 'GK' && !pos.includes('GOAL')) continue;
+        const st = {};
+        for (const cat of a.statistics?.splits?.categories || []) {
+          for (const s of cat.stats || []) {
+            st[s.name] = Number(s.value ?? 0);
+          }
+        }
+        const matches = st.appearances || 0;
+        const saves = st.saves || 0;
+        const goalsConceded = st.goalsConceded || 0;
+        if (matches <= 0 && saves <= 0) continue;
+        gks.push({
+          playerId: String(a.id || ''),
+          playerName: a.displayName || a.fullName || 'Unknown',
+          teamId: tm.id,
+          teamName: tm.name,
+          teamLogo: tm.logo || '',
+          leagueCode,
+          matches,
+          saves,
+          goalsConceded,
+          cleanSheets: 0,
+        });
+      }
+    }
+  }
+
+  if (!gks.length) return [];
+
+  // Compute league baseline concession rate for Goals Prevented = Expected GA - Actual GA
+  const totalSaves = gks.reduce((s, g) => s + g.saves, 0);
+  const totalGA = gks.reduce((s, g) => s + g.goalsConceded, 0);
+  const avgConcedeRate = totalSaves + totalGA > 0 ? totalGA / (totalSaves + totalGA) : 0.31;
+
+  // Deduplicate by playerId (keeping highest appearances)
+  const dedup = new Map();
+  for (const g of gks) {
+    const prev = dedup.get(g.playerId);
+    if (!prev || g.matches > prev.matches) dedup.set(g.playerId, g);
+  }
+  const uniqueGks = Array.from(dedup.values()).map((g) => {
+    const faced = g.saves + g.goalsConceded;
+    const savePct = faced > 0 ? Number(((g.saves / faced) * 100).toFixed(1)) : 0;
+    const goalsPrevented = Number((faced * avgConcedeRate - g.goalsConceded).toFixed(2));
+    return { ...g, savePct, goalsPrevented };
+  });
+
+  // Fetch exact cleanSheets for top 20 active goalkeepers in this league via overview endpoint
+  const topForCS = [...uniqueGks]
+    .sort((a, b) => b.saves - a.saves || b.matches - a.matches)
+    .slice(0, 20);
+
+  for (let i = 0; i < topForCS.length; i += 10) {
+    const chunk = topForCS.slice(i, i + 10);
+    const csResults = await Promise.allSettled(
+      chunk.map(async (gk) => {
+        const ov = await fetchJson(
+          `https://site.web.api.espn.com/apis/common/v3/sports/soccer/athletes/${gk.playerId}/overview`,
+          10000
+        );
+        const names = ov?.statistics?.names || [];
+        const csIdx = names.indexOf('cleanSheet');
+        if (csIdx < 0) return { id: gk.playerId, cs: 0 };
+        const split = (ov?.statistics?.splits || []).find((sp) => sp.leagueSlug === leagueCode);
+        const csVal = split ? Number(split.stats?.[csIdx] ?? 0) : 0;
+        return { id: gk.playerId, cs: Number.isFinite(csVal) ? csVal : 0 };
+      })
+    );
+    for (const r of csResults) {
+      if (r.status === 'fulfilled') {
+        const target = uniqueGks.find((g) => g.playerId === r.value.id);
+        if (target) target.cleanSheets = r.value.cs;
+      }
+    }
+  }
+
+  return uniqueGks.sort((a, b) => b.saves - a.saves).slice(0, 30);
+}
+
 function normalizeLeaders(statsJson, leagueCode) {
   const cats = statsJson?.stats || [];
   const parseList = (catName) => {
@@ -478,8 +578,14 @@ async function main() {
 
     if (ldRes.status === 'fulfilled') {
       const normalized = normalizeLeaders(ldRes.value, league.code);
-      if (normalized.goals.length || normalized.assists.length) {
-        leadersByLeague[league.code] = normalized;
+      const gks = await fetchLeagueGoalkeeperLeaders(league.code, teamsByLeague[league.code] || []);
+      if (normalized.goals.length || normalized.assists.length || gks.length) {
+        leadersByLeague[league.code] = { ...normalized, goalkeepers: gks };
+      }
+    } else if ((teamsByLeague[league.code] || []).length) {
+      const gks = await fetchLeagueGoalkeeperLeaders(league.code, teamsByLeague[league.code] || []);
+      if (gks.length) {
+        leadersByLeague[league.code] = { goals: [], assists: [], goalkeepers: gks };
       }
     }
   }
