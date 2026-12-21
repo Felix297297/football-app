@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Briefcase } from 'lucide-react';
+import { translateCoachName } from '../i18n/coachNames';
 import { getKnownPlayerPosition, translatePlayerName } from '../i18n/playerNames';
 import { translateTeamName } from '../i18n/teamNames';
-import { normalizePositionCode, t, translatePosition } from '../i18n/translations';
+import {
+  normalizePositionCode,
+  t,
+  translateNationality,
+  translatePosition,
+} from '../i18n/translations';
+import { fetchTeamCoachLive, getCachedCoach, type CoachInfo } from '../services/coachService';
 import {
   batchEnrichPlayers,
   getCachedPlayerMeta,
@@ -142,6 +149,7 @@ function buildFormationRows(starters: LineupPlayer[], formation: string): Lineup
 export function TacticalPitch({ match, rosters, lang, onSelectPlayer }: TacticalPitchProps) {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [, setMetaTick] = useState(0);
+  const [coach, setCoach] = useState<CoachInfo | null>(null);
   const activeRoster = rosters[selectedIdx] || rosters[0];
 
   useEffect(() => {
@@ -152,6 +160,27 @@ export function TacticalPitch({ match, rosters, lang, onSelectPlayer }: Tactical
     }
     return unsub;
   }, [rosters]);
+
+  useEffect(() => {
+    const teamName = activeRoster?.teamName;
+    if (!teamName) {
+      setCoach(null);
+      return;
+    }
+    const cached = getCachedCoach(teamName, match.leagueCode);
+    setCoach(cached || null);
+    if (cached !== undefined) return;
+
+    let active = true;
+    fetchTeamCoachLive(teamName, match.leagueCode)
+      .then((info) => {
+        if (active) setCoach(info);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [activeRoster?.teamName, match.leagueCode]);
 
   const isHome = selectedIdx === 0;
   const activeLogo = isHome ? match.home.logo : match.away.logo;
@@ -286,6 +315,28 @@ export function TacticalPitch({ match, rosters, lang, onSelectPlayer }: Tactical
           ))}
         </div>
       </div>
+
+      {/* Head Coach bar */}
+      {coach && (
+        <div className="pitch-coach-bar">
+          {coach.photo ? (
+            <img src={coach.photo} alt={coach.name} className="coach-avatar-sm" loading="lazy" />
+          ) : (
+            <div className="coach-avatar-sm-fallback">
+              <Briefcase size={15} color="#facc15" />
+            </div>
+          )}
+          <span className="coach-role-badge">{t(lang, 'coachLabel')}</span>
+          <strong style={{ fontSize: '0.88rem', color: '#ffffff' }}>
+            {translateCoachName(coach.name, lang, coach.hkName, coach.jaName)}
+          </strong>
+          {coach.nationality && (
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+              · {translateNationality(coach.nationality, lang)}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Substitutes Bench directly below pitch */}
       <div className="pitch-bench-section">

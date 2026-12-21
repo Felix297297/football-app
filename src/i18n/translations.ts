@@ -142,6 +142,9 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     compBreakdown: '各項賽事數據明細',
     colCompetition: '賽事',
     tapPlayerHint: '點擊任意球員查看詳細賽季數據',
+    headCoach: '主教練 / 領隊',
+    coachLabel: '主教練',
+    appointedSince: '上任',
   },
   en: {
     appName: 'PitchPulse',
@@ -284,6 +287,9 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     compBreakdown: 'By Competition',
     colCompetition: 'Competition',
     tapPlayerHint: 'Tap any player to view full season stats',
+    headCoach: 'Head Coach / Manager',
+    coachLabel: 'Manager',
+    appointedSince: 'Since',
   },
   ja: {
     appName: 'PitchPulse',
@@ -426,6 +432,9 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     compBreakdown: '大会別スタッツ',
     colCompetition: '大会',
     tapPlayerHint: '選手をタップして詳細スタッツを表示',
+    headCoach: '監督 / ヘッドコーチ',
+    coachLabel: '監督',
+    appointedSince: '就任',
   },
 };
 

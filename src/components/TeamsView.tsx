@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2, Star, Users } from 'lucide-react';
+import { Briefcase, Loader2, Star, Users } from 'lucide-react';
+import { translateCoachName } from '../i18n/coachNames';
 import { getKnownPlayerPosition, translatePlayerName } from '../i18n/playerNames';
 import { translateTeamName } from '../i18n/teamNames';
 import {
@@ -8,6 +9,7 @@ import {
   translateNationality,
   translatePosition,
 } from '../i18n/translations';
+import { fetchTeamCoachLive, getCachedCoach, type CoachInfo } from '../services/coachService';
 import { fetchTeamRosterLive } from '../services/footballApi';
 import {
   batchEnrichPlayers,
@@ -59,6 +61,7 @@ export function TeamsView({
   onSelectPlayer,
 }: TeamsViewProps) {
   const [rosterCache, setRosterCache] = useState<Record<string, SquadPlayer[]>>({});
+  const [coach, setCoach] = useState<CoachInfo | null>(null);
   const [metaVersion, setMetaVersion] = useState(0);
   const [loading, setLoading] = useState(false);
 
@@ -76,6 +79,27 @@ export function TeamsView({
   const effectiveTeamLeague = activeTeam?.leagueCodeOverride || leagueCode;
   const cacheKey = activeTeamId ? `${effectiveTeamLeague}:${activeTeamId}` : '';
   const squad = cacheKey ? rosterCache[cacheKey] : undefined;
+
+  // Fetch current head coach from Wikidata P286
+  useEffect(() => {
+    if (!activeTeamName) {
+      setCoach(null);
+      return;
+    }
+    const cached = getCachedCoach(activeTeamName, effectiveTeamLeague);
+    setCoach(cached || null);
+    if (cached !== undefined) return;
+
+    let mounted = true;
+    fetchTeamCoachLive(activeTeamName, effectiveTeamLeague)
+      .then((info) => {
+        if (mounted) setCoach(info);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [activeTeamName, effectiveTeamLeague]);
 
   useEffect(() => {
     if (!activeTeamId || !cacheKey) return;
@@ -234,6 +258,53 @@ export function TeamsView({
         )}
 
         <div style={{ padding: 16 }}>
+          {coach && (
+            <div className="squad-group">
+              <div className="squad-group-title" style={{ color: '#facc15' }}>
+                {t(lang, 'headCoach')}
+              </div>
+              <div className="coach-card">
+                {coach.photo ? (
+                  <img
+                    src={coach.photo}
+                    alt={coach.name}
+                    className="coach-avatar-img"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="coach-avatar-fallback">
+                    <Briefcase size={20} color="#facc15" />
+                  </div>
+                )}
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: '0.98rem', color: '#ffffff' }}>
+                      {translateCoachName(coach.name, lang, coach.hkName, coach.jaName)}
+                    </strong>
+                    <span className="coach-role-badge">{t(lang, 'coachLabel')}</span>
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: 3 }}>
+                    {[
+                      coach.age != null
+                        ? lang === 'zh-HK'
+                          ? `${coach.age} 歲`
+                          : lang === 'ja'
+                            ? `${coach.age}歳`
+                            : `Age ${coach.age}`
+                        : null,
+                      translateNationality(coach.nationality, lang) || null,
+                      coach.appointedYear
+                        ? `${t(lang, 'appointedSince')} ${coach.appointedYear}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {loading ? (
             <div className="empty-state">
               <Loader2 size={24} className="spin" style={{ marginBottom: 8 }} />
