@@ -626,16 +626,40 @@ async function main() {
     },
   };
 
-  await Promise.all([
-    fs.writeFile(path.join(OUT_DIR, 'meta.json'), JSON.stringify(meta, null, 2)),
-    fs.writeFile(path.join(OUT_DIR, 'matches.json'), JSON.stringify({ updatedAt, matches: allMatches, details: matchDetails })),
-    fs.writeFile(path.join(OUT_DIR, 'standings.json'), JSON.stringify({ updatedAt, leagues: standingsByLeague })),
-    fs.writeFile(path.join(OUT_DIR, 'teams.json'), JSON.stringify({ updatedAt, leagues: teamsByLeague })),
-    fs.writeFile(path.join(OUT_DIR, 'leaders.json'), JSON.stringify({ updatedAt, leagues: leadersByLeague })),
-    fs.writeFile(path.join(OUT_DIR, 'news.json'), JSON.stringify({ updatedAt, articles: dedupedNews.slice(0, 120) })),
+  async function writeJsonIfChanged(fileName, payload, pretty = false) {
+    const filePath = path.join(OUT_DIR, fileName);
+    const nextPayloadStr = JSON.stringify(payload);
+    try {
+      const existingRaw = await fs.readFile(filePath, 'utf8');
+      const existingObj = JSON.parse(existingRaw);
+      const { updatedAt: _ignored, ...existingPayload } = existingObj;
+      if (JSON.stringify(existingPayload) === nextPayloadStr) {
+        return false;
+      }
+    } catch {
+      // File missing or unreadable; write fresh copy
+    }
+    const content = pretty
+      ? JSON.stringify({ updatedAt, ...payload }, null, 2)
+      : JSON.stringify({ updatedAt, ...payload });
+    await fs.writeFile(filePath, content);
+    return true;
+  }
+
+  const changedFlags = await Promise.all([
+    writeJsonIfChanged('matches.json', { matches: allMatches, details: matchDetails }),
+    writeJsonIfChanged('standings.json', { leagues: standingsByLeague }),
+    writeJsonIfChanged('teams.json', { leagues: teamsByLeague }),
+    writeJsonIfChanged('leaders.json', { leagues: leadersByLeague }),
+    writeJsonIfChanged('news.json', { articles: dedupedNews.slice(0, 120) }),
   ]);
 
-  console.log('[PitchPulse] Done!', meta.counts);
+  if (changedFlags.some(Boolean)) {
+    await fs.writeFile(path.join(OUT_DIR, 'meta.json'), JSON.stringify(meta, null, 2));
+    console.log('[PitchPulse] Updated snapshot files!', meta.counts);
+  } else {
+    console.log('[PitchPulse] No data changes detected, skipping snapshot rewrite.', meta.counts);
+  }
 }
 
 main().catch((err) => {
