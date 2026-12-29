@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T11:47:31.841Z",
+  "updatedAt": "2026-12-29T19:17:14.125Z",
   "leagues": [
     "eng.1",
     "esp.1",
@@ -14,7 +14,7 @@
     "fifa.friendly"
   ],
   "counts": {
-    "matches": 818,
+    "matches": 797,
     "matchDetails": 44,
     "standingsLeagues": 11,
     "leadersLeagues": 11,
