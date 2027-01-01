@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01T02:56:58.788Z",
+  "updatedAt": "2027-01-01T10:29:08.785Z",
   "leagues": [
     "eng.1",
     "esp.1",
@@ -17,8 +17,8 @@
     "matches": 738,
     "matchDetails": 32,
     "standingsLeagues": 11,
-    "leadersLeagues": 11,
-    "teams": 492,
+    "leadersLeagues": 10,
+    "teams": 310,
     "news": 86
   }
 }
