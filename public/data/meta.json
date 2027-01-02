@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-02T03:49:25.073Z",
+  "updatedAt": "2027-01-02T10:55:59.086Z",
   "leagues": [
     "eng.1",
     "esp.1",
@@ -14,8 +14,8 @@
     "fifa.friendly"
   ],
   "counts": {
-    "matches": 738,
-    "matchDetails": 32,
+    "matches": 736,
+    "matchDetails": 33,
     "standingsLeagues": 11,
     "leadersLeagues": 10,
     "teams": 310,
